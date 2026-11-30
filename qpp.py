@@ -440,6 +440,7 @@ def get_student_birth_info(matr_num, specialty="", student_full_disp=""):
             return dob, pob
 
     return "", ""
+
 def generate_pdf_document(form_code, teacher_name, specialty, st1_ar, st1_fr, st1_reg, st2_ar, st2_fr, st2_reg, title, qr_code_str):
     packet = BytesIO()
     can = canvas.Canvas(packet, pagesize=letter)
@@ -562,8 +563,17 @@ def generate_pdf_document(form_code, teacher_name, specialty, st1_ar, st1_fr, st
 
     can.save()
     packet.seek(0)
-    return packet.getvalue()      
-    
+    return packet.getvalue()    
+
+def generate_qr_code_image(data_text):
+    qr = qrcode.QRCode(version=1, error_correction=qrcode.constants.ERROR_CORRECT_L, box_size=6, border=2)
+    qr.add_data(data_text)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf
 # --- 4. توليد محضر المناقشة (PV) بالخط الكبير والعنوان الضخم والسطرين الفارغين ---
 def generate_pv_pdf_document(teacher_name, specialty, title, st1_info, st2_info, pv_day, pv_date, president_name="", examiner_name=""):
     import re
