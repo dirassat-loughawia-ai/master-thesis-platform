@@ -520,11 +520,20 @@ def generate_pdf_document(form_code, teacher_name, specialty, st1_ar, st1_fr, r1
     can.drawCentredString(page_width - 115, sig_y, reshape_arabic("إمضاء الأستاذ المشرف"))
     can.drawCentredString(115, sig_y, reshape_arabic("تأشيرة رئيس القسم / مسؤول الشعبة"))
 
-    # رمز QR للتحقق
+# رمز QR للتحقق (توليد مباشر وآمن)
     qr_payload = qr_code_str if qr_code_str else f"استمارة تسجيل: {form_code}\nالمشرف: {teacher_name}\nالعنوان: {title}"
-    qr_buf = generate_qr_code_image(qr_payload)
-    can.drawImage(ImageReader(qr_buf), center_x - 32, sig_y - 55, width=64, height=64)
-
+    try:
+        import qrcode
+        qr = qrcode.QRCode(box_size=4, border=1)
+        qr.add_data(qr_payload)
+        qr.make(fit=True)
+        qr_img = qr.make_image(fill_color="black", back_color="white")
+        qr_buf = BytesIO()
+        qr_img.save(qr_buf, format="PNG")
+        qr_buf.seek(0)
+        can.drawImage(ImageReader(qr_buf), center_x - 32, sig_y - 55, width=64, height=64)
+    except Exception:
+        pass
     # ختم القسم
     sign_file = "sign2.png" if "لسانيات" in str(specialty) else "sign3.png"
     sign_b = get_github_file_bytes(sign_file)
