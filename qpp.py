@@ -440,112 +440,129 @@ def get_student_birth_info(matr_num, specialty="", student_full_disp=""):
             return dob, pob
 
     return "", ""
-    
-def generate_pdf_document(form_code, teacher_name, specialty, st1_ar, st1_fr, r1, st2_ar, st2_fr, r2, title, qr_code_str=""):
-    import re
+def generate_pdf_document(form_code, teacher_name, specialty, st1_ar, st1_fr, st1_reg, st2_ar, st2_fr, st2_reg, title, qr_code_str):
     packet = BytesIO()
     can = canvas.Canvas(packet, pagesize=letter)
     page_width, page_height = letter
     center_x = page_width / 2.0
 
-    def _clean_val(v):
-        s = str(v).strip()
-        return s[:-2] if s.endswith(".0") else s
-
-    r1_clean = _clean_val(r1)
-    r2_clean = _clean_val(r2)
-
-    # الإطار الخارجي والترويسة
+    # 1. الإطار الخارجي والترويسة
     can.setLineWidth(2)
     can.rect(20, 20, page_width - 40, page_height - 40)
     draw_header_icons(can, page_width, page_height)
 
-    can.setFont(ARABIC_FONT_BOLD, 14)
+    can.setFont(ARABIC_FONT_BOLD, 15)
     can.drawCentredString(center_x, page_height - 38, reshape_arabic("الجمهورية الجزائرية الديمقراطية الشعبية"))
-    can.setFont(ARABIC_FONT_BOLD, 13)
-    can.drawCentredString(center_x, page_height - 55, reshape_arabic("وزارة التعليم العالي والبحث العلمي"))
     can.setFont(ARABIC_FONT_BOLD, 14)
-    can.drawCentredString(center_x, page_height - 72, reshape_arabic("جامعة الوادي - كلية الآداب واللغات"))
-    can.setFont(ARABIC_FONT_BOLD, 13)
-    can.drawCentredString(center_x, page_height - 89, reshape_arabic("قسم اللغة والأدب العربي"))
+    can.drawCentredString(center_x, page_height - 55, reshape_arabic("وزارة التعليم العالي والبحث العلمي"))
+    can.setFont(ARABIC_FONT_BOLD, 15)
+    can.drawCentredString(center_x, page_height - 73, reshape_arabic("جامعة الوادي - كلية الآداب واللغات"))
 
     can.setLineWidth(1)
-    can.line(30, page_height - 98, page_width - 30, page_height - 98)
+    can.line(30, page_height - 82, page_width - 30, page_height - 82)
 
-    # عنوان الاستمارة ورمزها
-    can.setFont(ARABIC_FONT_BOLD, 19)
-    can.drawCentredString(center_x, page_height - 125, reshape_arabic("استمارة تسجيل موضوع مذكرة ماستر"))
-    can.setFont(ARABIC_FONT_BOLD, 12)
-    can.drawCentredString(center_x, page_height - 146, reshape_arabic(f"السنة الجامعية: 2026-2027  |  رمز الاستمارة: {form_code}"))
-
-    # بيانات الإشراف والتخصص
-    y_curr = page_height - 180
     can.setFont(ARABIC_FONT_BOLD, 13)
-    can.drawRightString(page_width - 45, y_curr, reshape_arabic(f"الأستاذ(ة) المشرف(ة): {teacher_name}"))
-    y_curr -= 26
-    can.drawRightString(page_width - 45, y_curr, reshape_arabic(f"التخصص: {specialty}"))
+    can.drawCentredString(center_x, page_height - 100, reshape_arabic("قسم اللغة والأدب العربي"))
+    can.setFont(ARABIC_FONT_BOLD, 14)
+    can.drawCentredString(center_x, page_height - 118, reshape_arabic(f"السنة الجامعية: 2026-2027 | رمز الاستمارة: {form_code}"))
 
-    # عنوان المذكرة
-    y_curr -= 30
-    can.drawRightString(page_width - 45, y_curr, reshape_arabic("عنوان المذكرة المقترح:"))
-    formatted_title = format_multiline_arabic_for_paragraph(f"« {title} »", ARABIC_FONT_BOLD, 13.5, max_width=490)
-    t_para = Paragraph(formatted_title, ParagraphStyle('RegTitle', fontName=ARABIC_FONT_BOLD, fontSize=13.5, alignment=TA_CENTER, leading=20))
-    tw, th = t_para.wrap(500, page_height)
-    box_h = max(42, th + 14)
-    box_y = y_curr - 10 - box_h
-    can.setLineWidth(1)
-    can.roundRect(45, box_y, page_width - 90, box_h, 6)
-    t_para.drawOn(can, 52, box_y + 7)
+    can.setFont(ARABIC_FONT_BOLD, 24)
+    can.drawCentredString(center_x, page_height - 152, reshape_arabic("استمارة تسجيل مذكرة ماستر"))
+    can.setFont(ARABIC_FONT_BOLD, 15)
+    can.drawCentredString(center_x, page_height - 182, reshape_arabic(f"التخصص: {specialty}"))
+    can.setFont(ARABIC_FONT_BOLD, 16)
+    can.drawCentredString(center_x, page_height - 210, reshape_arabic(f"الأستاذ المشرف: {teacher_name}"))
+    can.setFont(ARABIC_FONT_BOLD, 17)
+    can.drawCentredString(center_x, page_height - 235, reshape_arabic("عنوان المذكرة:"))
 
-    # بيانات الطلبة
-    st_y = box_y - 28
-    can.setFont(ARABIC_FONT_BOLD, 13)
-    can.drawRightString(page_width - 45, st_y, reshape_arabic("الطالب(ان) المعني(ان) بالإنجاز:"))
+    # 2. تقسيم وتنسيق العنوان ديناميكياً بدون تشويه الخط أو انعكاسه
+    raw_title = str(title).strip() if title else ""
+    full_title_str = f"« {raw_title} »"
     
-    st_y -= 24
-    can.setFont(ARABIC_FONT, 12)
-    st1_line = f"1. الطالب الأول: {st1_ar} ({st1_fr}) - رقم التسجيل: {r1_clean}" if st1_fr else f"1. الطالب الأول: {st1_ar} - رقم التسجيل: {r1_clean}"
-    can.drawRightString(page_width - 55, st_y, reshape_arabic(st1_line))
+    max_title_width = page_width - 110  # اقصى عرض متاح للسطر داخل المستطيل
+    can.setFont(ARABIC_FONT_BOLD, 15)
 
-    if st2_ar and str(st2_ar).strip().lower() not in ["", "---", "nan", "none", "لا يوجد"]:
-        st_y -= 24
-        st2_line = f"2. الطالب الثاني: {st2_ar} ({st2_fr}) - رقم التسجيل: {r2_clean}" if st2_fr else f"2. الطالب الثاني: {st2_ar} - رقم التسجيل: {r2_clean}"
-        can.drawRightString(page_width - 55, st_y, reshape_arabic(st2_line))
+    # دالة لتقسيم الكلمات على أسطر
+    words = full_title_str.split()
+    lines = []
+    current_line = []
 
-    # التاريخ والتواقيع ورمز QR
-    sig_y = 140
+    for word in words:
+        test_line = " ".join(current_line + [word])
+        # قياس عرض السطر قبل طباعته
+        if can.stringWidth(reshape_arabic(test_line), ARABIC_FONT_BOLD, 15) <= max_title_width:
+            current_line.append(word)
+        else:
+            if current_line:
+                lines.append(" ".join(current_line))
+            current_line = [word]
+    if current_line:
+        lines.append(" ".join(current_line))
+
+    # حساب الارتفاع الديناميكي للإطار
+    line_height = 24
+    padding_v = 12
+    box_height = max(50, (len(lines) * line_height) + (padding_v * 2))
+    box_top_y = page_height - 245
+    rect_y = box_top_y - box_height
+
+    # رسم مستطيل العنوان
+    can.setLineWidth(1.5)
+    can.rect(40, rect_y, page_width - 80, box_height)
+
+    # طباعة أسطر العنوان بالتوسيط والربط العربي الصحيح
+    start_y = box_top_y - padding_v - 16
+    for i, line_txt in enumerate(lines):
+        y_pos = start_y - (i * line_height)
+        can.drawCentredString(center_x, y_pos, reshape_arabic(line_txt))
+
+    # 3. تعديل موقع بيانات الطلبة أسفل الإطار مباشرة
+    y_st = rect_y - 35
     can.setFont(ARABIC_FONT_BOLD, 12)
-    can.drawCentredString(center_x, sig_y + 35, reshape_arabic(f"حرر بالوادي في: {datetime.now().strftime('%Y/%m/%d')}"))
+    
+    s1_ar = str(st1_ar).strip() if st1_ar else ""
+    s1_fr = str(st1_fr).strip() if st1_fr else ""
+    r1_clean = str(st1_reg).strip() if st1_reg else ""
+    
+    str_st1_ar = f"الطالب الأول (بالعربية): {s1_ar}"
+    str_st1_fr = f"Nom et Prénom (Français): {s1_fr}" + (f"  |  N° Inscription: {r1_clean}" if r1_clean else "")
+    
+    can.drawCentredString(center_x, y_st, reshape_arabic(str_st1_ar))
+    can.drawCentredString(center_x, y_st - 20, str_st1_fr)
+    
+    s2_ar = str(st2_ar).strip() if st2_ar else ""
+    s2_fr = str(st2_fr).strip() if st2_fr else ""
+    r2_clean = str(st2_reg).strip() if st2_reg else ""
+    
+    if s2_ar and s2_ar.lower() not in ["", "---", "nan", "none", "null", "لا يوجد / خيار فردي"]:
+        str_st2_ar = f"الطالب الثاني (بالعربية): {s2_ar}"
+        str_st2_fr = f"Nom et Prénom (Français): {s2_fr}" + (f"  |  N° Inscription: {r2_clean}" if r2_clean else "")
+        can.drawCentredString(center_x, y_st - 48, reshape_arabic(str_st2_ar))
+        can.drawCentredString(center_x, y_st - 68, str_st2_fr)
+        y_sig = y_st - 125
+    else:
+        y_sig = y_st - 85
 
-    can.drawCentredString(page_width - 115, sig_y, reshape_arabic("إمضاء الأستاذ المشرف"))
-    can.drawCentredString(115, sig_y, reshape_arabic("تأشيرة رئيس القسم / مسؤول الشعبة"))
+    # 4. التواقيع أسفل الصفحة
+    can.setFont(ARABIC_FONT_BOLD, 13)
+    can.drawCentredString(page_width - 120, y_sig, reshape_arabic("توقيع المشرف (QR Code)"))
+    can.drawCentredString(120, y_sig, reshape_arabic("توقيع مسؤول الشعبة"))
 
-# رمز QR للتحقق (توليد مباشر وآمن)
-    qr_payload = qr_code_str if qr_code_str else f"استمارة تسجيل: {form_code}\nالمشرف: {teacher_name}\nالعنوان: {title}"
-    try:
-        import qrcode
-        qr = qrcode.QRCode(box_size=4, border=1)
-        qr.add_data(qr_payload)
-        qr.make(fit=True)
-        qr_img = qr.make_image(fill_color="black", back_color="white")
-        qr_buf = BytesIO()
-        qr_img.save(qr_buf, format="PNG")
-        qr_buf.seek(0)
-        can.drawImage(ImageReader(qr_buf), center_x - 32, sig_y - 55, width=64, height=64)
-    except Exception:
-        pass
-    # ختم القسم
+    qr_buf = generate_qr_code_image(qr_code_str)
+    can.drawImage(ImageReader(qr_buf), page_width - 160, y_sig - 100, width=85, height=85)
+
     sign_file = "sign2.png" if "لسانيات" in str(specialty) else "sign3.png"
     sign_b = get_github_file_bytes(sign_file)
     if sign_b:
-        try:
-            can.drawImage(ImageReader(BytesIO(sign_b)), 60, sig_y - 60, width=110, height=55, mask='auto')
-        except Exception:
-            pass
+        try: can.drawImage(ImageReader(BytesIO(sign_b)), 35, y_sig - 115, width=170, height=85, mask='auto')
+        except Exception: pass
+
+    can.setFont(ARABIC_FONT_BOLD, 12)
+    can.drawCentredString(center_x, 35, reshape_arabic("السنة الجامعية: 2026-2027"))
 
     can.save()
     packet.seek(0)
-    return packet.getvalue()
+    return packet.getvalue()      
     
 # --- 4. توليد محضر المناقشة (PV) بالخط الكبير والعنوان الضخم والسطرين الفارغين ---
 def generate_pv_pdf_document(teacher_name, specialty, title, st1_info, st2_info, pv_day, pv_date, president_name="", examiner_name=""):
