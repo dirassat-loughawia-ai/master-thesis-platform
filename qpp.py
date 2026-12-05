@@ -34,7 +34,7 @@ st.set_page_config(
 )
 
 # رابط GitHub الخام الخاص بمستودعكم (يرجى التأكد من استبدال USERNAME/REPOSITORY باسم المستودع والمستخدم لديك)
-GITHUB_RAW_BASE_URL = "https://raw.githubusercontent.com/USERNAME/REPOSITORY/main/" 
+GITHUB_RAW_BASE_URL = "https://raw.githubusercontent.com/USERNAME/REPOSITORY/main/"
 
 SPREADSHEET_ID = "1GvS4BE2WL18peY97GAfjRJz9LdZTCZYWlV7P-QsJpOQ"
 WEB_APP_URL = "https://script.google.com/macros/s/AKfycby5yRRbduaxk3Lp1fIwPaMJ0Xb2tQndzYRKIliYXXtyBVwOceO_i6F9GR3VZ7_Ixtds3w/exec"
@@ -138,9 +138,11 @@ def generate_random_code():
     return f"{letters}-{digits}"
 
 def reshape_arabic(text):
-    if text is None or pd.isna(text): return ""
+    if text is None or pd.isna(text):
+        return ""
     txt_str = str(text).strip()
-    if txt_str == "" or txt_str.lower() in ["nan", "none", "null"]: return ""
+    if txt_str == "" or txt_str.lower() in ["nan", "none", "null"]:
+        return ""
     reshaped_text = arabic_reshaper.reshape(txt_str)
     return get_display(reshaped_text)
 
@@ -190,10 +192,14 @@ def extract_students_data_from_row(row_series):
         for col_name, val in row_series.items():
             c_str = str(col_name).strip()
             v_str = str(val).strip()
-            if "طالب" in c_str and "1" in c_str: st1_val = v_str
-            elif "تسجيل" in c_str and "1" in c_str: reg1_val = v_str
-            elif "طالب" in c_str and "2" in c_str: st2_val = v_str
-            elif "تسجيل" in c_str and "2" in c_str: reg2_val = v_str
+            if "طالب" in c_str and "1" in c_str:
+                st1_val = v_str
+            elif "تسجيل" in c_str and "1" in c_str:
+                reg1_val = v_str
+            elif "طالب" in c_str and "2" in c_str:
+                st2_val = v_str
+            elif "تسجيل" in c_str and "2" in c_str:
+                reg2_val = v_str
 
     st1_cleaned = st1_val if st1_val.lower() not in ["nan", "none", "null"] else ""
     reg1_cleaned = reg1_val if reg1_val.lower() not in ["nan", "none", "null"] else ""
@@ -247,11 +253,16 @@ def get_teacher_titles_status(teacher_name, specialty):
         
         col_lower = str(t_col).lower()
         spec_match = False
-        if "لسانيات" in specialty and "لسانيات" in col_lower: spec_match = True
-        elif "أدب" in specialty and "أدب" in col_lower: spec_match = True
-        elif "نقد" in specialty and "نقد" in col_lower: spec_match = True
-        elif "شعبي" in specialty and "شعبي" in col_lower: spec_match = True
-        elif len(df_titles.columns) <= 6: spec_match = True
+        if "لسانيات" in specialty and "لسانيات" in col_lower:
+            spec_match = True
+        elif "أدب" in specialty and "أدب" in col_lower:
+            spec_match = True
+        elif "نقد" in specialty and "نقد" in col_lower:
+            spec_match = True
+        elif "شعبي" in specialty and "شعبي" in col_lower:
+            spec_match = True
+        elif len(df_titles.columns) <= 6:
+            spec_match = True
 
         if spec_match:
             for _, r in df_titles.iterrows():
@@ -338,17 +349,20 @@ def setup_arabic_font():
                 pdfmetrics.registerFont(TTFont('TraditionalArabic', font_p))
                 pdfmetrics.registerFont(TTFont('TraditionalArabic-Bold', font_p))
                 return 'TraditionalArabic', 'TraditionalArabic-Bold'
-            except Exception: pass
+            except Exception:
+                pass
 
     try:
         url = "https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf"
         r = requests.get(url, timeout=5)
         if r.status_code == 200:
-            with open("trado.ttf", "wb") as f: f.write(r.content)
+            with open("trado.ttf", "wb") as f:
+                f.write(r.content)
             pdfmetrics.registerFont(TTFont('TraditionalArabic', "trado.ttf"))
             pdfmetrics.registerFont(TTFont('TraditionalArabic-Bold', "trado.ttf"))
             return 'TraditionalArabic', 'TraditionalArabic-Bold'
-    except Exception: pass
+    except Exception:
+        pass
 
     return 'Helvetica', 'Helvetica-Bold'
 
@@ -356,40 +370,49 @@ ARABIC_FONT, ARABIC_FONT_BOLD = setup_arabic_font()
 
 @st.cache_data(ttl=3600)
 def get_github_file_bytes(filename):
-    # محاولة التحميل من المجلد المحلي أولاً
     if os.path.exists(filename):
         try:
-            with open(filename, "rb") as f: return f.read()
-        except Exception: pass
-    # ثم محاولة التحميل مباشرة من GitHub
+            with open(filename, "rb") as f:
+                return f.read()
+        except Exception:
+            pass
     try:
         encoded_name = urllib.parse.quote(filename)
         url = GITHUB_RAW_BASE_URL + encoded_name
         res = requests.get(url, timeout=10)
-        if res.status_code == 200: return res.content
-    except Exception: pass
+        if res.status_code == 200:
+            return res.content
+    except Exception:
+        pass
     return None
 
 def make_reportlab_image(image_filename, width, height):
     b_data = get_github_file_bytes(image_filename)
     if b_data:
-        try: return RLImage(BytesIO(b_data), width=width, height=height)
-        except Exception: pass
+        try:
+            return RLImage(BytesIO(b_data), width=width, height=height)
+        except Exception:
+            pass
     return None
 
 def draw_header_icons(can, page_width, page_height):
     b1 = get_github_file_bytes("ICON1.png")
     if b1:
-        try: can.drawImage(ImageReader(BytesIO(b1)), page_width - 80, page_height - 75, width=50, height=50, mask='auto')
-        except Exception: pass
+        try:
+            can.drawImage(ImageReader(BytesIO(b1)), page_width - 80, page_height - 75, width=50, height=50, mask='auto')
+        except Exception:
+            pass
     b2 = get_github_file_bytes("ICON2.png")
     if b2:
-        try: can.drawImage(ImageReader(BytesIO(b2)), 30, page_height - 75, width=50, height=50, mask='auto')
-        except Exception: pass
+        try:
+            can.drawImage(ImageReader(BytesIO(b2)), 30, page_height - 75, width=50, height=50, mask='auto')
+        except Exception:
+            pass
 
 def render_page_header_first_only(can, doc):
     page_width, page_height = letter
     draw_header_icons(can, page_width, page_height)
+
 def get_student_birth_info(matr_num, specialty="", student_full_disp=""):
     """البحث المزدوج عن تاريخ ومكان ميلاد الطالب: أولاً برقم التسجيل ثم باسم الطالب"""
     def _clean_m(val):
@@ -420,13 +443,11 @@ def get_student_birth_info(matr_num, specialty="", student_full_disp=""):
 
         matched_row = None
 
-        # 1. البحث برقم التسجيل
         if matr_clean and matr_clean.lower() not in ["", "nan", "none"]:
             m_df = df_students[df_students[m_col].apply(_clean_m) == matr_clean]
             if not m_df.empty:
                 matched_row = m_df.iloc[0]
 
-        # 2. البحث بالاسم العربي الكامل كخيار احتياطي مؤكد
         if matched_row is None and ar_name_clean and nom_cols and prenom_cols:
             for _, r in df_students.iterrows():
                 full_ar = f"{str(r.get(nom_cols[0], '')).strip()} {str(r.get(prenom_cols[0], '')).strip()}".strip()
@@ -441,13 +462,43 @@ def get_student_birth_info(matr_num, specialty="", student_full_disp=""):
 
     return "", ""
 
+def generate_qr_code_image(data_text):
+    qr = qrcode.QRCode(version=1, error_correction=qrcode.constants.ERROR_CORRECT_L, box_size=6, border=2)
+    qr.add_data(data_text)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white")
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+def format_multiline_arabic_for_paragraph(text, font_name, font_size, max_width):
+    """تقسيم النص العربي إلى أسطر مرتبة من الأعلى للأسفل دون انقلاب عند التفاف الفقرة"""
+    raw = str(text).strip() if text else ""
+    if not raw:
+        return ""
+    words = raw.split()
+    lines = []
+    current_line = []
+    for word in words:
+        test_line = " ".join(current_line + [word])
+        if pdfmetrics.stringWidth(reshape_arabic(test_line), font_name, font_size) <= max_width:
+            current_line.append(word)
+        else:
+            if current_line:
+                lines.append(" ".join(current_line))
+            current_line = [word]
+    if current_line:
+        lines.append(" ".join(current_line))
+    return "<br/>".join([reshape_arabic(line) for line in lines])
+
+# --- 4. دوال توليد مستندات PDF المعتمدة ---
 def generate_pdf_document(form_code, teacher_name, specialty, st1_ar, st1_fr, st1_reg, st2_ar, st2_fr, st2_reg, title, qr_code_str):
     packet = BytesIO()
     can = canvas.Canvas(packet, pagesize=letter)
     page_width, page_height = letter
     center_x = page_width / 2.0
 
-    # 1. الإطار الخارجي والترويسة
     can.setLineWidth(2)
     can.rect(20, 20, page_width - 40, page_height - 40)
     draw_header_icons(can, page_width, page_height)
@@ -476,21 +527,16 @@ def generate_pdf_document(form_code, teacher_name, specialty, st1_ar, st1_fr, st
     can.setFont(ARABIC_FONT_BOLD, 17)
     can.drawCentredString(center_x, page_height - 235, reshape_arabic("عنوان المذكرة:"))
 
-    # 2. تقسيم وتنسيق العنوان ديناميكياً بدون تشويه الخط أو انعكاسه
     raw_title = str(title).strip() if title else ""
     full_title_str = f"« {raw_title} »"
-    
-    max_title_width = page_width - 110  # اقصى عرض متاح للسطر داخل المستطيل
+    max_title_width = page_width - 110
     can.setFont(ARABIC_FONT_BOLD, 15)
 
-    # دالة لتقسيم الكلمات على أسطر
     words = full_title_str.split()
     lines = []
     current_line = []
-
     for word in words:
         test_line = " ".join(current_line + [word])
-        # قياس عرض السطر قبل طباعته
         if can.stringWidth(reshape_arabic(test_line), ARABIC_FONT_BOLD, 15) <= max_title_width:
             current_line.append(word)
         else:
@@ -500,24 +546,20 @@ def generate_pdf_document(form_code, teacher_name, specialty, st1_ar, st1_fr, st
     if current_line:
         lines.append(" ".join(current_line))
 
-    # حساب الارتفاع الديناميكي للإطار
     line_height = 24
     padding_v = 12
     box_height = max(50, (len(lines) * line_height) + (padding_v * 2))
     box_top_y = page_height - 245
     rect_y = box_top_y - box_height
 
-    # رسم مستطيل العنوان
     can.setLineWidth(1.5)
     can.rect(40, rect_y, page_width - 80, box_height)
 
-    # طباعة أسطر العنوان بالتوسيط والربط العربي الصحيح
     start_y = box_top_y - padding_v - 16
     for i, line_txt in enumerate(lines):
         y_pos = start_y - (i * line_height)
         can.drawCentredString(center_x, y_pos, reshape_arabic(line_txt))
 
-    # 3. تعديل موقع بيانات الطلبة أسفل الإطار مباشرة
     y_st = rect_y - 35
     can.setFont(ARABIC_FONT_BOLD, 12)
     
@@ -544,7 +586,6 @@ def generate_pdf_document(form_code, teacher_name, specialty, st1_ar, st1_fr, st
     else:
         y_sig = y_st - 85
 
-    # 4. التواقيع أسفل الصفحة
     can.setFont(ARABIC_FONT_BOLD, 13)
     can.drawCentredString(page_width - 120, y_sig, reshape_arabic("توقيع المشرف (QR Code)"))
     can.drawCentredString(120, y_sig, reshape_arabic("توقيع مسؤول الشعبة"))
@@ -555,28 +596,19 @@ def generate_pdf_document(form_code, teacher_name, specialty, st1_ar, st1_fr, st
     sign_file = "sign2.png" if "لسانيات" in str(specialty) else "sign3.png"
     sign_b = get_github_file_bytes(sign_file)
     if sign_b:
-        try: can.drawImage(ImageReader(BytesIO(sign_b)), 35, y_sig - 115, width=170, height=85, mask='auto')
-        except Exception: pass
+        try:
+            can.drawImage(ImageReader(BytesIO(sign_b)), 35, y_sig - 115, width=170, height=85, mask='auto')
+        except Exception:
+            pass
 
     can.setFont(ARABIC_FONT_BOLD, 12)
     can.drawCentredString(center_x, 35, reshape_arabic("السنة الجامعية: 2026-2027"))
 
     can.save()
     packet.seek(0)
-    return packet.getvalue()    
+    return packet.getvalue()
 
-def generate_qr_code_image(data_text):
-    qr = qrcode.QRCode(version=1, error_correction=qrcode.constants.ERROR_CORRECT_L, box_size=6, border=2)
-    qr.add_data(data_text)
-    qr.make(fit=True)
-    img = qr.make_image(fill_color="black", back_color="white")
-    buf = BytesIO()
-    img.save(buf, format="PNG")
-    buf.seek(0)
-    return buf
-# --- 4. توليد محضر المناقشة (PV) بالخط الكبير والعنوان الضخم والسطرين الفارغين ---
 def generate_pv_pdf_document(teacher_name, specialty, title, st1_info, st2_info, pv_day, pv_date, president_name="", examiner_name=""):
-    import re
     packet = BytesIO()
     can = canvas.Canvas(packet, pagesize=letter)
     page_width, page_height = letter
@@ -585,16 +617,13 @@ def generate_pv_pdf_document(teacher_name, specialty, title, st1_info, st2_info,
     def _clean_student_text(raw_txt):
         if not raw_txt:
             return ""
-        # 1. إزالة النقطة والصفر (.0) من أرقام التسجيل
         txt = re.sub(r'\.0\b', '', str(raw_txt)).strip()
-        # 2. تحويل تاريخ الميلاد من DD/MM/YYYY أو DD-MM-YYYY إلى YYYY/MM/DD
         txt = re.sub(r'\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b', lambda m: f"{m.group(3)}/{m.group(2).zfill(2)}/{m.group(1).zfill(2)}", txt)
         return txt
 
     st1_clean = _clean_student_text(st1_info)
     st2_clean = _clean_student_text(st2_info)
 
-    # الإطار الخارجي والترويسة
     can.setLineWidth(2)
     can.rect(20, 20, page_width - 40, page_height - 40)
     draw_header_icons(can, page_width, page_height)
@@ -616,16 +645,13 @@ def generate_pv_pdf_document(teacher_name, specialty, title, st1_info, st2_info,
     can.setFont(ARABIC_FONT_BOLD, 12.5)
     can.drawCentredString(center_x, page_height - 141, reshape_arabic(f"السنة الجامعية: 2026-2027  |  التخصص: {specialty}"))
 
-    # ديباجة المحضر
     can.setFont(ARABIC_FONT, 12)
     intro_line = f"في يوم {pv_day} الموافق لـ {pv_date}، اجتمعت لجنة المناقشة المعينة من طرف إدارة القسم والمكونة من:"
     can.drawRightString(page_width - 40, page_height - 165, reshape_arabic(intro_line))
 
-    # 1. جدول لجنة المناقشة: باللون الرمادي، والاسم واللقب على اليمين قبل الصفة، مع تقليل عرض عمود الاسم
     jury_style_h = ParagraphStyle('JuryH', fontName=ARABIC_FONT_BOLD, fontSize=11.5, alignment=TA_CENTER, textColor=colors.white)
     jury_style_c = ParagraphStyle('JuryC', fontName=ARABIC_FONT_BOLD, fontSize=11.5, alignment=TA_CENTER, textColor=colors.HexColor('#1e293b'))
 
-    # ترتيب الأعمدة في ReportLab: [العمود الأيسر (الصفة) | العمود الأيمن (الاسم واللقب)]
     jury_data = [
         [Paragraph(reshape_arabic("الصفة"), jury_style_h), Paragraph(reshape_arabic("الاسم واللقب"), jury_style_h)],
         [Paragraph(reshape_arabic("رئيساً"), jury_style_c), Paragraph(reshape_arabic(president_name or ".................................."), jury_style_c)],
@@ -634,8 +660,8 @@ def generate_pv_pdf_document(teacher_name, specialty, title, st1_info, st2_info,
     ]
     jury_table = Table(jury_data, colWidths=[150, 280])
     jury_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#475569')),  # رمادي داكن للترويسة
-        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.HexColor('#f8fafc'), colors.HexColor('#f1f5f9')]),  # تظليل رمادي فاتح
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#475569')),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.HexColor('#f8fafc'), colors.HexColor('#f1f5f9')]),
         ('GRID', (0, 0), (-1, -1), 0.7, colors.HexColor('#94a3b8')),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('TOPPADDING', (0, 0), (-1, -1), 5),
@@ -645,7 +671,6 @@ def generate_pv_pdf_document(teacher_name, specialty, title, st1_info, st2_info,
     jury_y = page_height - 172 - jh
     jury_table.drawOn(can, (page_width - jw) / 2.0, jury_y)
 
-    # 2. عنوان المذكرة بحجم خط بارز (14.5)
     title_y_label = jury_y - 18
     can.setFont(ARABIC_FONT_BOLD, 12)
     can.drawRightString(page_width - 40, title_y_label, reshape_arabic("لمناقشة مذكرة الماستر الموسومة بـ:"))
@@ -663,7 +688,6 @@ def generate_pv_pdf_document(teacher_name, specialty, title, st1_info, st2_info,
     can.setStrokeColor(colors.black)
     t_para.drawOn(can, 52, box_y + 6)
 
-    # 3. بيانات الطلبة: عنوان كل طالب في سطر لوحده، ثم بياناته في إطار مستقل بحجم خط أكبر (12)
     st_y = box_y - 18
     can.setFont(ARABIC_FONT_BOLD, 12)
     can.drawRightString(page_width - 40, st_y, reshape_arabic("المعدة من طرف:"))
@@ -678,13 +702,11 @@ def generate_pv_pdf_document(teacher_name, specialty, title, st1_info, st2_info,
         students_entries.append(("الطالب الثاني:", st2_clean))
 
     for label_st, st_txt in students_entries:
-        # سطر مستقل لعنوان الطالب (الطالب الأول: / الطالب الثاني:)
         current_st_y -= 14
         can.setFont(ARABIC_FONT_BOLD, 12)
         can.drawRightString(page_width - 45, current_st_y, reshape_arabic(label_st))
         current_st_y -= 5
 
-        # إطار مستقل لبيانات الطالب بحجم خط أكبر
         single_st_table = Table(
             [[Paragraph(format_multiline_arabic_for_paragraph(st_txt, ARABIC_FONT_BOLD, 12, 500), st_cell_style)]],
             colWidths=[520]
@@ -702,12 +724,10 @@ def generate_pv_pdf_document(teacher_name, specialty, title, st1_info, st2_info,
         single_st_table.drawOn(can, 45, current_st_y)
         current_st_y -= 4
 
-    # 4. قرار اللجنة والتنقيط
     dec_y = current_st_y - 18
     can.setFont(ARABIC_FONT_BOLD, 12)
     can.drawRightString(page_width - 40, dec_y, reshape_arabic("وبعد المداولة السرية، قررت اللجنة منح الطالب(ين) العلامة النهائية:  ................ / 20   بتقدير: ............................"))
 
-    # 5. تقليل المسافة قبل توقيع أعضاء اللجنة (مباشرة أسفل سطر القرار)
     sig_y = max(185, dec_y - 30)
     can.setFont(ARABIC_FONT_BOLD, 12)
     can.drawCentredString(page_width - 110, sig_y, reshape_arabic("رئيس اللجنة"))
@@ -719,7 +739,6 @@ def generate_pv_pdf_document(teacher_name, specialty, title, st1_info, st2_info,
     can.drawCentredString(center_x, sig_y - 16, reshape_arabic(teacher_name))
     can.drawCentredString(110, sig_y - 16, reshape_arabic(examiner_name))
 
-# 6. إنزال إمضاء وختم رئيس القسم قليلاً في أقصى اليسار بالأسفل
     dept_head_y = 82
     can.setFont(ARABIC_FONT_BOLD, 13)
     can.drawCentredString(110, dept_head_y, reshape_arabic("رئيس القسم"))
@@ -732,26 +751,6 @@ def generate_pv_pdf_document(teacher_name, specialty, title, st1_info, st2_info,
     can.save()
     packet.seek(0)
     return packet.getvalue()
-def format_multiline_arabic_for_paragraph(text, font_name, font_size, max_width):
-    """تقسيم النص العربي إلى أسطر مرتبة من الأعلى للأسفل دون انقلاب عند التفاف الفقرة"""
-    raw = str(text).strip() if text else ""
-    if not raw:
-        return ""
-    words = raw.split()
-    lines = []
-    current_line = []
-    for word in words:
-        test_line = " ".join(current_line + [word])
-        if pdfmetrics.stringWidth(reshape_arabic(test_line), font_name, font_size) <= max_width:
-            current_line.append(word)
-        else:
-            if current_line:
-                lines.append(" ".join(current_line))
-            current_line = [word]
-    if current_line:
-        lines.append(" ".join(current_line))
-    return "<br/>".join([reshape_arabic(line) for line in lines])
-
 
 def generate_supervision_attestation_pdf(teacher_name, df_teacher_memos):
     buffer = BytesIO()
@@ -761,7 +760,7 @@ def generate_supervision_attestation_pdf(teacher_name, df_teacher_memos):
         rightMargin=30,
         leftMargin=30,
         topMargin=25,
-        bottomMargin=160  # مساحة محجوزة في الأسفل للأختام والتاريخ
+        bottomMargin=160
     )
 
     header_style = ParagraphStyle('HeaderStyle', fontName=ARABIC_FONT_BOLD, fontSize=13, alignment=TA_CENTER, leading=19)
@@ -811,7 +810,6 @@ def generate_supervision_attestation_pdf(teacher_name, df_teacher_memos):
     primary_specialty = "لسانيات عامة"
 
     if not df_teacher_memos.empty:
-        # ترتيب الأعمدة من اليمين إلى اليسار: [عنوان المذكرة (يسار) | التخصص (وسط) | الرقم (يمين)]
         raw_headers = ["عنوان المذكرة", "التخصص", "الرقم"]
         table_data = [[Paragraph(reshape_arabic(h), header_cell_style) for h in raw_headers]]
 
@@ -821,7 +819,6 @@ def generate_supervision_attestation_pdf(teacher_name, df_teacher_memos):
             memo_title = extract_title_from_row(row)
             memo_spec = extract_spec_from_row(row)
 
-            # تنسيق عنوان المذكرة متعدد الأسطر بالترتيب الصحيح من اليمين لليسار
             formatted_title = format_multiline_arabic_for_paragraph(memo_title, ARABIC_FONT_BOLD, 11.5, max_width=325)
             formatted_spec = format_multiline_arabic_for_paragraph(memo_spec, ARABIC_FONT, 11.5, max_width=145)
 
@@ -835,9 +832,9 @@ def generate_supervision_attestation_pdf(teacher_name, df_teacher_memos):
         t = Table(table_data, colWidths=[345, 160, 45])
         t.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1e3a8a')),
-            ('ALIGN', (0, 0), (0, -1), 'RIGHT'),    # عمود العنوان محاذاة يمين
-            ('ALIGN', (1, 0), (-1, -1), 'CENTER'),  # التخصص والرقم توسيط
-            ('ALIGN', (0, 0), (-1, 0), 'CENTER'),   # ترويسة الجدول توسيط
+            ('ALIGN', (0, 0), (0, -1), 'RIGHT'),
+            ('ALIGN', (1, 0), (-1, -1), 'CENTER'),
+            ('ALIGN', (0, 0), (-1, 0), 'CENTER'),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
             ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f8fafc')]),
@@ -847,20 +844,16 @@ def generate_supervision_attestation_pdf(teacher_name, df_teacher_memos):
         ]))
         story.append(t)
 
-    # دالة رسم الترويسة + تثبيت الأختام والـ QR في الأسفل على بعد 6.70 سم (190 نقطة) من حافة الورقة السفلية
     def draw_attestation_header_and_fixed_footer(can, doc_obj):
         page_width, page_height = letter
         draw_header_icons(can, page_width, page_height)
 
-        # 3 سم من الحافة السفلية تعادل حوالي 190 نقطة (1 سم ≈ 28.35 نقطة)
         bottom_margin_3cm = 190
 
-        # التاريخ أعلى الأختام مباشرة
         can.setFont(ARABIC_FONT_BOLD, 13)
         date_str = reshape_arabic(f"حرر بالوادي في: {datetime.now().strftime('%Y/%m/%d')}")
         can.drawCentredString(page_width / 2.0, bottom_margin_3cm + 95, date_str)
 
-        # عناوين التواقيع
         can.setFont(ARABIC_FONT_BOLD, 14)
         can.drawCentredString(120, bottom_margin_3cm + 68, reshape_arabic("رئيس القسم"))
         can.setFont(ARABIC_FONT_BOLD, 11)
@@ -868,7 +861,6 @@ def generate_supervision_attestation_pdf(teacher_name, df_teacher_memos):
         can.setFont(ARABIC_FONT_BOLD, 14)
         can.drawCentredString(page_width - 120, bottom_margin_3cm + 68, reshape_arabic("مسؤول الشعبة"))
 
-        # ختم رئيس القسم (يسار)
         sign1_b = get_github_file_bytes("sign1.png")
         if sign1_b:
             try:
@@ -876,11 +868,9 @@ def generate_supervision_attestation_pdf(teacher_name, df_teacher_memos):
             except Exception:
                 pass
 
-        # رمز QR في الوسط
         qr_att_buf = generate_qr_code_image(qr_memos_info)
         can.drawImage(ImageReader(qr_att_buf), (page_width / 2.0) - 35, bottom_margin_3cm - 5, width=70, height=70)
 
-        # ختم مسؤول الشعبة (يمين)
         sign_file = "sign2.png" if "لسانيات" in str(primary_specialty) else "sign3.png"
         sign_dept_b = get_github_file_bytes(sign_file)
         if sign_dept_b:
@@ -892,7 +882,7 @@ def generate_supervision_attestation_pdf(teacher_name, df_teacher_memos):
     doc.build(story, onFirstPage=draw_attestation_header_and_fixed_footer)
     buffer.seek(0)
     return buffer.getvalue()
-    
+
 def generate_teachers_stats_pdf(df_teachers_stats):
     buffer = BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=letter, rightMargin=36, leftMargin=36, topMargin=36, bottomMargin=36)
@@ -943,6 +933,70 @@ def generate_teachers_stats_pdf(df_teachers_stats):
     buffer.seek(0)
     return buffer.getvalue()
 
+def generate_general_report_pdf(df_source, selected_specs=None, title_prefix="التقرير العام للمذكرات المسجلة"):
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=letter, rightMargin=28, leftMargin=28, topMargin=32, bottomMargin=32)
+
+    header_style = ParagraphStyle('RepHeader', fontName=ARABIC_FONT_BOLD, fontSize=11, alignment=TA_CENTER, leading=16)
+    title_style = ParagraphStyle('RepTitle', fontName=ARABIC_FONT_BOLD, fontSize=14, alignment=TA_CENTER, leading=18, spaceAfter=12)
+    cell_center = ParagraphStyle('RepCellC', fontName=ARABIC_FONT, fontSize=9.5, alignment=TA_CENTER, leading=13)
+    cell_right = ParagraphStyle('RepCellR', fontName=ARABIC_FONT, fontSize=9.5, alignment=TA_RIGHT, leading=13)
+    header_cell = ParagraphStyle('RepHeadC', fontName=ARABIC_FONT_BOLD, fontSize=10, alignment=TA_CENTER, textColor=colors.white)
+
+    story = []
+    story.append(Paragraph(reshape_arabic("الجمهورية الجزائرية الديمقراطية الشعبية"), header_style))
+    story.append(Paragraph(reshape_arabic("وزارة التعليم العالي والبحث العلمي"), header_style))
+    story.append(Paragraph(reshape_arabic("جامعة الوادي - كلية الآداب واللغات"), header_style))
+    story.append(Paragraph(reshape_arabic("قسم اللغة والأدب العربي"), header_style))
+    story.append(Spacer(1, 10))
+    story.append(Paragraph(reshape_arabic(title_prefix), title_style))
+    story.append(Paragraph(reshape_arabic("السنة الجامعية: 2026-2027"), header_style))
+    story.append(Spacer(1, 12))
+
+    if df_source is not None and not df_source.empty:
+        df_filtered = df_source.copy()
+        spec_cols = [c for c in df_filtered.columns if "تخصص" in c or "التخصص" in c]
+        if selected_specs and "الكل" not in selected_specs and spec_cols:
+            df_filtered = df_filtered[df_filtered[spec_cols[0]].isin(selected_specs)]
+
+        if not df_filtered.empty:
+            drop_cols = [c for c in df_filtered.columns if "كود" in c or "اسم_الملف" in c or "رقم_مذكرة" in c or "أستاذ_نظيف" in c]
+            df_clean = df_filtered.drop(columns=drop_cols, errors="ignore")
+            cols = list(df_clean.columns)[::-1]
+
+            table_data = [[Paragraph(reshape_arabic(str(c)), header_cell) for c in cols] + [Paragraph(reshape_arabic("الرقم"), header_cell)]]
+            for idx, (_, row) in enumerate(df_clean.iterrows(), 1):
+                row_cells = []
+                for c in cols:
+                    val_str = str(row[c]).strip()
+                    formatted_val = format_multiline_arabic_for_paragraph(val_str, ARABIC_FONT, 9.5, max_width=130)
+                    row_cells.append(Paragraph(formatted_val, cell_right if len(val_str) > 25 else cell_center))
+                row_cells.append(Paragraph(str(idx), cell_center))
+                table_data.append(row_cells)
+
+            num_cols = len(cols) + 1
+            avail_w = 550
+            col_widths = [(avail_w - 35) / (num_cols - 1)] * (num_cols - 1) + [35]
+
+            t = Table(table_data, colWidths=col_widths, repeatRows=1)
+            t.setStyle(TableStyle([
+                ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1e3a8a')),
+                ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
+                ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#f8fafc')]),
+                ('TOPPADDING', (0, 0), (-1, -1), 5),
+                ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+            ]))
+            story.append(t)
+        else:
+            story.append(Paragraph(reshape_arabic("لا توجد بيانات مطابقة للتصفية المحددة."), header_style))
+    else:
+        story.append(Paragraph(reshape_arabic("لا توجد بيانات متاحة للطباعة حالياً."), header_style))
+
+    doc.build(story, onFirstPage=render_page_header_first_only)
+    buffer.seek(0)
+    return buffer.getvalue()
 # --- 5. الواجهة والتصميم العام محاذاة RTL ---
 st.markdown("""
 <style>
@@ -1047,7 +1101,6 @@ with tab_teacher:
 
         st.markdown("<br>", unsafe_allow_html=True)
         
-        # جلب ملف دليل الاستعمال المرفوع بـ GitHub مباشرةً
         github_guide_bytes = get_github_file_bytes("دليل الاستعمال.pdf") or get_github_file_bytes("دليل_الاستعمال.pdf")
         
         if github_guide_bytes:
@@ -1261,7 +1314,7 @@ with tab_teacher:
                     col_s1, col_s2 = st.columns(2)
                     with col_s1: st1_sel = st.selectbox("اختر الطالب الأول (إجباري):", ["-- اختر الطالب -- لبحث أسرع...اكتب الأحرف الأولى"] + students_display_list, key="st1_v95")
                     st2_opts = [s for s in students_display_list if s != st1_sel]
-                    with col_s2: st2_sel = st.selectbox("اختر الطالب الثاني (إجباري):", ["-- اختر الطالب -- لبحث أسرع...اكتب الأحرف الأولى"] + st2_opts, key="st2_v95")
+                    with col_s2: st2_sel = st.selectbox("اختر الطالب الثاني (اختياري):", ["-- لا يوجد / خيار فردي --"] + st2_opts, key="st2_v95")
 
                     if approved_titles:
                         selected_title_dropdown = st.selectbox("اختر عنوان المذكرة المقبول نهائياً للتسجيل:", ["-- اختر العنوان --"] + approved_titles, key="sb_title_v95")
@@ -1384,10 +1437,8 @@ with tab_teacher:
                                     break
                             
                             if p_row is not None:
-                                # استخراج البيانات بنفس منطق التسجيل الفوري تماماً
                                 _, _, raw_st1_comb, r1_v, raw_st2_comb, r2_v = extract_students_data_from_row(p_row)
                                 
-                                # فصل الاسم العربي عن الفرنسي بدقة ليطابق الاستمارة الأصلية
                                 if " (" in raw_st1_comb and raw_st1_comb.endswith(")"):
                                     st1_ar = raw_st1_comb.split(" (")[0].strip()
                                     st1_fr = raw_st1_comb.split(" (")[1][:-1].strip()
@@ -1402,12 +1453,10 @@ with tab_teacher:
                                     st2_ar = raw_st2_comb.strip()
                                     st2_fr = ""
 
-                                # استخدام الدالة الموحدة لاستخراج التخصص والعنوان ورمز الاستمارة
                                 spec_val = extract_spec_from_row(p_row)
                                 title_val = extract_title_from_row(p_row)
                                 form_code_val = str(p_row.iloc[0]).strip() if len(p_row) > 0 else generate_random_code()
                                 
-                                # استرجاع كود التحقق الأصلي المحفوظ أو بناء كود مطابق له
                                 saved_qr = str(p_row.iloc[9]).strip() if len(p_row) >= 10 and str(p_row.iloc[9]).strip().lower() not in ["", "nan", "none"] else ""
                                 if saved_qr:
                                     qr_code_val = saved_qr
@@ -1428,6 +1477,7 @@ with tab_teacher:
                                     mime="application/pdf",
                                     key="btn_dl_registered_pdf_v95"
                                 )
+
     # محضر المناقشة بالتنسيقات المحدثة بالكامل
     with t_sub_tab_pv:
         if not st.session_state.teacher_logged_in:
@@ -1544,6 +1594,50 @@ with tab_teacher:
                                         )
                         else:
                             st.info("لا توجد مذكرات مسجلة باسمك حالياً.")
+
+    # 9. إفادة تأطير المذكرات (تمت إضافتها وربطها بالدالة المخصصة)
+    with t_sub_tab5:
+        if not st.session_state.teacher_logged_in:
+            st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
+        else:
+            teacher_curr = str(st.session_state.current_teacher).strip()
+            st.subheader(f"📜 استخراج إفادة تأطير مذكرات الماستر للأستاذ-ة: {teacher_curr}")
+
+            if 'attestation_unlocked' not in st.session_state:
+                st.session_state.attestation_unlocked = False
+
+            if not st.session_state.attestation_unlocked:
+                att_pass_in = st.text_input("🔑 أدخل رمز تفعيل إفادة التأطير:", type="password", key="inp_att_pass_v102")
+                if st.button("🔓 تفعيل استخراج الإفادة", key="btn_unlock_att_v102"):
+                    if att_pass_in in [ATTESTATION_PASS, MASTER_SUPER_PASS]:
+                        st.session_state.attestation_unlocked = True
+                        st.toast("🔓 تم تفعيل استخراج إفادة التأطير!")
+                        st.rerun()
+                    else:
+                        st.error("❌ رمز التفعيل غير صحيح!")
+            else:
+                df_final_att = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                if not df_final_att.empty:
+                    t_col_att = [c for c in df_final_att.columns if "أستاذ" in c or "استاذ" in c]
+                    if t_col_att:
+                        my_memos_att = df_final_att[df_final_att[t_col_att[0]].astype(str).str.strip() == teacher_curr].copy()
+                        if not my_memos_att.empty:
+                            my_memos_att.index = range(1, len(my_memos_att) + 1)
+                            st.dataframe(my_memos_att, use_container_width=True)
+
+                            att_pdf_bytes = generate_supervision_attestation_pdf(teacher_curr, my_memos_att)
+                            st.download_button(
+                                label="🖨️ تحميل إفادة التأطير الرسمية الموقعة والمختومة (PDF)",
+                                data=att_pdf_bytes,
+                                file_name=f"إفادة_تأطير_{teacher_curr}.pdf",
+                                mime="application/pdf",
+                                key="btn_dl_att_pdf_v102"
+                            )
+                        else:
+                            st.warning("⚠️ لا توجد مذكرات مسجلة باسمك نهائياً لإصدار إفادة تأطير.")
+                else:
+                    st.info("قاعدة بيانات التسجيلات النهائية فارغة حالياً.")
+
 # ==========================================
 # 2- فضاء مسؤولي التخصصات
 # ==========================================
@@ -1924,7 +2018,6 @@ with tab_dept_admin:
                         form_row = df_final[df_final['اسم_الملف'] == selected_file_label].iloc[0]
                         _, _, raw_st1_comb, r1_v, raw_st2_comb, r2_v = extract_students_data_from_row(form_row)
 
-                        # فصل الاسم العربي عن الفرنسي بدقة ليطابق الاستمارة الأصلية
                         if " (" in raw_st1_comb and raw_st1_comb.endswith(")"):
                             st1_ar = raw_st1_comb.split(" (")[0].strip()
                             st1_fr = raw_st1_comb.split(" (")[1][:-1].strip()
@@ -1939,13 +2032,11 @@ with tab_dept_admin:
                             st2_ar = raw_st2_comb.strip()
                             st2_fr = ""
 
-                        # استخراج البيانات الموحدة
                         t_name_val = extract_teacher_from_row(form_row)
                         spec_val = extract_spec_from_row(form_row)
                         title_val = extract_title_from_row(form_row)
                         form_code_val = str(form_row.iloc[0]).strip() if len(form_row) > 0 else generate_random_code()
 
-                        # استرجاع كود التحقق الأصلي المحفوظ أو بناؤه
                         saved_qr = str(form_row.iloc[9]).strip() if len(form_row) >= 10 and str(form_row.iloc[9]).strip().lower() not in ["", "nan", "none"] else ""
                         if saved_qr:
                             qr_code_val = saved_qr
@@ -1988,7 +2079,6 @@ with tab_dept_admin:
                                 for _, form_row in target_bulk_df.iterrows():
                                     _, _, raw_st1_comb, r1_v, raw_st2_comb, r2_v = extract_students_data_from_row(form_row)
                                     
-                                    # فصل الاسم العربي عن الفرنسي بدقة داخل الأرشيف الجماعي أيضاً
                                     if " (" in raw_st1_comb and raw_st1_comb.endswith(")"):
                                         st1_ar = raw_st1_comb.split(" (")[0].strip()
                                         st1_fr = raw_st1_comb.split(" (")[1][:-1].strip()
@@ -2037,6 +2127,7 @@ with tab_dept_admin:
                             )
                         else:
                             st.warning("لا توجد استمارات مطابقة للخيار المحدد.")
+
         with d_tab3:
             st.write("### 📈 التفاصيل والإحصائيات العامة بالقسم")
             df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
@@ -2077,7 +2168,6 @@ with tab_dept_admin:
                 with c_m3: st.metric("مذكرات بطالب واحد", len(single_student_memos))
                 with c_m4: st.metric("الأساتذة المشرفون", df_final[t_col[0]].nunique() if t_col else 0)
 
-                # كاشف التكرار الآلي
                 if not df_all_st.empty:
                     dup_students = df_all_st[df_all_st.duplicated(subset=["الطالب"], keep=False)].sort_values(by="الطالب")
                     if not dup_students.empty:
@@ -2086,7 +2176,6 @@ with tab_dept_admin:
                     else:
                         st.success("✅ ممتاز: لا يوجد أي طالب مكرر بين المذكرات المسجلة.")
 
-                # كاشف المذكرات الفردية
                 if single_student_memos:
                     st.warning(f"ℹ️ توجد ({len(single_student_memos)}) مذكرة مسجلة بطالب واحد فقط:")
                     st.dataframe(pd.DataFrame(single_student_memos), use_container_width=True)
