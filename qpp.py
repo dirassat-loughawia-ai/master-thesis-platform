@@ -1224,7 +1224,7 @@ with main_tab_rasd:
 
         st.markdown("""
         <div style="text-align: center; margin: 20px 0;">
-            <a href="https://www.google.com" target="_blank" rel="noopener noreferrer" class="rasd-launch-btn">
+            <a href="https://dirassat-loughawia-ai.github.io/grades/" target="_blank" rel="noopener noreferrer" class="rasd-launch-btn">
                 🚀 ابدأ رصد نقاطي
             </a>
         </div>
@@ -1605,7 +1605,7 @@ with main_tab_master:
                 st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
             else:
                 st.subheader("🖨️ إذن بالطبع")
-                st.info("📌 هذا الفضاء مخصص لاستخراج إذن بالطبع الخاص بمذكرات الماستر (جاهز للربط بالنموذج الرسمي فور اعتماد صيغته).")
+                st.info("📌 هذا الفضاء مخصص لاستخراج إذن بالطبع الخاص بمذكرات الماستر (جاهز للربط بالنموذج الرسمي فور انتهاء برمجته).")
 
         with def_tab_pv:
             if not st.session_state.teacher_logged_in:
@@ -1728,7 +1728,7 @@ with main_tab_master:
                 st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
             else:
                 st.subheader("✍️ إشهاد بالتصحيح")
-                st.info("📌 هذا الفضاء مخصص لاستخراج إشهاد بتصحيح مذكرة الماستر بعد المناقشة (جاهز للربط بالنموذج الرسمي فور اعتماد صيغته).")
+                st.info("📌 هذا الفضاء مخصص لاستخراج إشهاد بتصحيح مذكرة الماستر بعد المناقشة (جاهز للربط بالنموذج الرسمي فور انتهاء برمجته).")
 
         with def_tab_att:
             if not st.session_state.teacher_logged_in:
