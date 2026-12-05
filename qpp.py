@@ -28,12 +28,12 @@ import qrcode
 
 # --- 1. إعدادات الصفحة والـ RTL ---
 st.set_page_config(
-    page_title="منصة إدارة مذكرات الماستر - جامعة الوادي",
+    page_title="منصة الإدارة البيداغوجية للقسم - جامعة الوادي",
     page_icon="🎓",
     layout="wide"
 )
 
-# رابط GitHub الخام الخاص بمستودعكم (يرجى التأكد من استبدال USERNAME/REPOSITORY باسم المستودع والمستخدم لديك)
+# رابط GitHub الخام الخاص بمستودعكم (يرجى استبدال USERNAME/REPOSITORY باسم المستودع والمستخدم لديك)
 GITHUB_RAW_BASE_URL = "https://raw.githubusercontent.com/USERNAME/REPOSITORY/main/"
 
 SPREADSHEET_ID = "1GvS4BE2WL18peY97GAfjRJz9LdZTCZYWlV7P-QsJpOQ"
@@ -47,6 +47,7 @@ SHEET_MOD_REQUESTS = "طلبات التعديل"
 SHEET_FINAL_REGISTRATIONS = "التسجيلات النهائية"
 SHEET_ATTEST_NUMBERS = "رقم الإفادة"
 SHEET_PASS_REQUESTS = "طلب كلمات المرور"
+SHEET_RASD_LOG = "سجل_رصد_النقاط"
 
 SPECIALTIES = ["لسانيات عامة", "أدب عربي حديث ومعاصر", "نقد حديث معاصر", "شعبي"]
 DAYS_OF_WEEK = ["السبت", "الأحد", "الإثنين", "الثلاثاء", "الأربعاء", "الخميس"]
@@ -1011,13 +1012,44 @@ st.markdown("""
     .stSelectbox, .stTextInput, .stNumberInput, .stRadio, .stButton, .stDownloadButton, .stCheckbox, .stDateInput { direction: rtl; text-align: right !important; margin: 0 auto; }
     div[data-baseweb="select"] { direction: rtl; text-align: right !important; }
     div[data-baseweb="select"] * { text-align: right !important; }
-    .stTabs [data-baseweb="tab-list"] { gap: 8px; background-color: #e2e8f0; padding: 8px; border-radius: 12px; justify-content: center; }
-    .stTabs [data-baseweb="tab"] { height: 48px; background-color: #ffffff; border-radius: 8px; color: #1e293b; font-weight: 600; }
+    
+    /* تنسيق الألسنة متعددة المستويات */
+    .stTabs [data-baseweb="tab-list"] { gap: 8px; background-color: #e2e8f0; padding: 8px; border-radius: 12px; justify-content: center; flex-wrap: wrap; }
+    .stTabs [data-baseweb="tab"] { height: 46px; background-color: #ffffff; border-radius: 8px; color: #1e293b; font-weight: 600; padding: 0 16px; }
     .stTabs [aria-selected="true"] { background-color: #1e3a8a !important; color: #ffffff !important; }
+    
+    /* تمييز المستوى الثاني للألسنة */
+    .stTabs .stTabs [data-baseweb="tab-list"] { background-color: #cbd5e1; padding: 6px; border-radius: 10px; }
+    .stTabs .stTabs [data-baseweb="tab"] { height: 42px; font-size: 0.95rem; }
+    .stTabs .stTabs [aria-selected="true"] { background-color: #0f766e !important; color: #ffffff !important; }
+
+    /* تمييز المستوى الثالث للألسنة */
+    .stTabs .stTabs .stTabs [data-baseweb="tab-list"] { background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 5px; border-radius: 8px; }
+    .stTabs .stTabs .stTabs [data-baseweb="tab"] { height: 38px; font-size: 0.9rem; }
+    .stTabs .stTabs .stTabs [aria-selected="true"] { background-color: #334155 !important; color: #ffffff !important; }
+
     .main-header { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: white; padding: 24px; border-radius: 16px; text-align: center; margin-bottom: 15px; }
     .status-msg-success { background-color: #f0fdf4; border: 2px solid #22c55e; color: #15803d; padding: 16px; border-radius: 12px; font-weight: bold; margin: 15px auto; text-align: center; max-width: 800px; }
     .card-box { background-color: #ffffff; padding: 20px; border-radius: 12px; border: 2px solid #e2e8f0; margin-bottom: 20px; text-align: right; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
     
+    .rasd-launch-btn {
+        display: inline-block;
+        background: linear-gradient(135deg, #0f766e 0%, #1e3a8a 100%);
+        color: #ffffff !important;
+        text-decoration: none !important;
+        font-size: 1.25rem;
+        font-weight: bold;
+        padding: 14px 36px;
+        border-radius: 12px;
+        box-shadow: 0 4px 12px rgba(30, 58, 138, 0.25);
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+        margin: 15px auto;
+    }
+    .rasd-launch-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(30, 58, 138, 0.35);
+    }
+
     div[data-testid="stDataFrame"], div[data-testid="stTable"] {
         direction: rtl !important;
         text-align: right !important;
@@ -1036,1048 +1068,487 @@ st.markdown("""
 
 st.markdown("""
 <div class="main-header">
-    <h1 style="margin:0; font-size:2.2rem; text-align:center;"> ** منصة إدارة مذكرات الماستر (عــن بــعــد) ** </h1>
+    <h1 style="margin:0; font-size:2.2rem; text-align:center;">🎓 منصة الإدارة البيداغوجية للقسم</h1>
     <p style="margin:5px 0 0 0; font-size:1.1rem; opacity:0.9; text-align:center;">قسم اللغة والأدب العربي - كلية الآداب واللغات - جامعة الوادي</p>
 </div>
 """, unsafe_allow_html=True)
 
 components.html(AMAZING_COUNTER_HTML, height=85)
 
-tab_teacher, tab_spec_admin, tab_dept_admin, tab_dev_info = st.tabs([
-    "👨‍🏫 فضاء الأستاذ", 
-    "👨‍💼 فضاء مسؤولي التخصصات", 
-    "🏛️ فضاء مسؤولَي الشعبتين",
+if 'teacher_logged_in' not in st.session_state:
+    st.session_state.teacher_logged_in = False
+    st.session_state.current_teacher = ""
+
+# ==========================================
+# المستوى الأول للألسنة (الواجهة الرئيسية)
+# ==========================================
+main_tab_login, main_tab_guide, main_tab_rasd, main_tab_master, main_tab_dev = st.tabs([
+    "🔐 الدخول إلى حسابي",
+    "📘 دليل الاستعمال",
+    "📊 مساعد رصد النقاط",
+    "🎓 إدارة مذكرة الماستر",
     "💻 البرمجة والتطوير"
 ])
 
 # ==========================================
-# 1- فضاء الأستاذ
+# 1- لسان الدخول إلى حسابي
 # ==========================================
-with tab_teacher:
-    if 'teacher_logged_in' not in st.session_state:
-        st.session_state.teacher_logged_in = False
-        st.session_state.current_teacher = ""
-
-    t_sub_guide, t_sub_tab1, t_sub_tab_view, t_sub_tab_mod_title, t_sub_tab2, t_sub_tab_edit, t_sub_tab_registered, t_sub_tab_pv, t_sub_tab5 = st.tabs([
-        "📘 دليل الاستعمال",
-        "🔐 الدخول إلى حسابي", 
-        "📑 معاينة نتائج الخبرة",
-        "📩 تعديل العناوين المطلوب تعديلها",
-        "📝 تسجيل مذكرة ماستر", 
-        "🗑️ حذف تسجيل مذكرة",
-        "📚 العناوين المسجلة والتحميل",
-        "📜 محضر المناقشة",
-        "📜 إفادة تأطير المذكرات"
-    ])
-
-    # 1. لسان دليل الاستعمال (جلب مباشر من ملف GitHub دون توليد آلي)
-    with t_sub_guide:
-        st.subheader("* دليل استعمال منصة إدارة مذكرات الماستر")
+with main_tab_login:
+    st.subheader("🔐 تسجيل الدخول للأستاذ")
+    df_teachers = load_data_from_sheet(SHEET_TEACHERS)
+    
+    if st.session_state.teacher_logged_in:
+        st.markdown(f"""
+        <div class="status-msg-success">
+            الأستاذ-ة- المحترم-ة- ({st.session_state.current_teacher}) لقد تم تسجيل الدخول بنجاح.
+        </div>
+        """, unsafe_allow_html=True)
+        if st.button("🔴 تسجيل الخروج", key="btn_logout_teacher_v95"):
+            st.session_state.clear()
+            st.rerun()
+    else:
+        name_col, pass_col = None, None
+        if not df_teachers.empty:
+            for c in df_teachers.columns:
+                if "الاسم" in c or "اللقب" in c: name_col = c
+                if "كلمة" in c or "المرور" in c: pass_col = c
         
-        st.markdown("""<div class="card-box">""", unsafe_allow_html=True)
-        st.markdown("### 🔑   لمن لا يملك رمز المرور ... طلب الرقم السري للدخول عبر البريد المهني للأستاذ:")
-        df_teachers_all = load_data_from_sheet(SHEET_TEACHERS)
-        t_name_col = [c for c in df_teachers_all.columns if "الاسم" in c or "اللقب" in c][0] if not df_teachers_all.empty else "اسم الأستاذ"
-        teachers_list_req = df_teachers_all[t_name_col].dropna().unique().tolist() if not df_teachers_all.empty else []
-
-        col_req1, col_req2 = st.columns([3, 2])
-        with col_req1:
-            req_teacher_selected = st.selectbox("اختر الاسم واللقب من قائمة أساتذة القسم:", ["-- اختر اسمك --"] + teachers_list_req, key="sb_req_pass_guide_v95")
-        with col_req2:
-            st.write("<br>", unsafe_allow_html=True)
-            if st.button("📩 أطلب الرقم السري للدخول", key="btn_send_pass_guide_v95"):
-                if req_teacher_selected != "-- اختر اسمك --":
-                    payload_req = {
-                        "action": "request_password",
-                        "teacher_name": req_teacher_selected,
-                        "request_date": datetime.now().strftime("%Y-%m-%d %H:%M")
-                    }
-                    if send_payload_to_script(payload_req):
-                        st.success("✅ تم إرسال طلبكم بنجاح وسوف تستلمون الرقم السري عبر البريد المهني الشخصي في فترة لا تتجاوز 24 ساعة.")
-                        st.toast("📩 تم إرسال طلب كلمة المرور سحابياً!")
-                else:
-                    st.error("يرجى اختيار الاسم أولاً!")
-        st.markdown("""</div>""", unsafe_allow_html=True)
-
-        st.markdown("<br>", unsafe_allow_html=True)
-        
-        github_guide_bytes = get_github_file_bytes("دليل الاستعمال.pdf") or get_github_file_bytes("دليل_الاستعمال.pdf")
-        
-        if github_guide_bytes:
-            st.download_button(
-                label="🖨️ تحميل دليل الاستعمال ا (PDF)",
-                data=github_guide_bytes,
-                file_name="دليل_الاستعمال.pdf",
-                mime="application/pdf",
-                key="btn_dl_github_user_guide_v95"
-            )
-        else:
-            st.warning("⚠️ يتعذر الاتصال بملف دليل الاستعمال من مستودع GitHub حالياً، يرجى التأكد من رفع ملف باسم 'دليل الاستعمال.pdf' على مستودعك.")
-
-    with t_sub_tab1:
-        st.subheader("تسجيل الدخول للأستاذ")
-        df_teachers = load_data_from_sheet(SHEET_TEACHERS)
-        
-        if st.session_state.teacher_logged_in:
-            st.markdown(f"""
-            <div class="status-msg-success">
-                الأستاذ-ة- المحترم-ة- ({st.session_state.current_teacher}) لقد تم تسجيل الدخول بنجاح.
-            </div>
-            """, unsafe_allow_html=True)
-            if st.button("🔴 تسجيل الخروج", key="btn_logout_teacher_v95"):
-                st.session_state.clear()
-                st.rerun()
-        else:
-            name_col, pass_col = None, None
-            if not df_teachers.empty:
-                for c in df_teachers.columns:
-                    if "الاسم" in c or "اللقب" in c: name_col = c
-                    if "كلمة" in c or "المرور" in c: pass_col = c
+        if df_teachers.size > 0 and name_col:
+            teacher_list = df_teachers[name_col].dropna().unique().tolist()
+            selected_teacher = st.selectbox("اختر اسم الأستاذ:", ["-- اختر اسمك --"] + teacher_list, key="sb_t_login_v95")
+            input_pass = st.text_input("كلمة المرور:", type="password", key="inp_t_pass_v95")
             
-            if df_teachers.size > 0 and name_col:
-                teacher_list = df_teachers[name_col].dropna().unique().tolist()
-                selected_teacher = st.selectbox("اختر اسم الأستاذ:", ["-- اختر اسمك --"] + teacher_list, key="sb_t_login_v95")
-                input_pass = st.text_input("كلمة المرور:", type="password", key="inp_t_pass_v95")
-                
-                if st.button("الدخول إلى حسابي 🚀", key="btn_t_login_v95"):
-                    if selected_teacher != "-- اختر اسمك --":
-                        real_pass = df_teachers[df_teachers[name_col] == selected_teacher][pass_col].values if pass_col else []
-                        if str(input_pass) == MASTER_SUPER_PASS or (len(real_pass) > 0 and str(real_pass[0]) == str(input_pass)):
-                            st.session_state.teacher_logged_in = True
-                            st.session_state.current_teacher = selected_teacher.strip()
-                            st.session_state.saved_successfully = False
-                            st.toast("✅ تم تسجيل الدخول بنجاح!")
-                            st.rerun()
-                        else:
-                            st.error("❌ كلمة المرور غير صحيحة!")
-
-    with t_sub_tab_view:
-        if not st.session_state.teacher_logged_in:
-            st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
-        else:
-            current_teacher_name = st.session_state.current_teacher.strip()
-            st.subheader(f"📑 نتائج خبرة المواضيع المقترحة للأستاذ-ة: {current_teacher_name}")
-            
-            selected_spec_view = st.selectbox("اختر التخصص لمعاينة مواضيعك:", SPECIALTIES, key="sb_spec_view_v95")
-            all_titles_info, _, _ = get_teacher_titles_status(current_teacher_name, selected_spec_view)
-            
-            if all_titles_info:
-                for idx, t_item in enumerate(all_titles_info, 1):
-                    st.markdown(f"""
-                    <div class="card-box">
-                        <h4 style="margin:0; color:#1e3a8a;">📌 الموضوع رقم {idx}: {t_item['عنوان المذكرة']}</h4>
-                        <p style="margin:8px 0 0 0; font-weight:bold;">القرار: {t_item['قرار الخبرة']}</p>
-                    </div>
-                    """, unsafe_allow_html=True)
-            else:
-                st.info("لا توجد مواضيع مخصصة باسمك في هذا التخصص.")
-
-    with t_sub_tab_mod_title:
-        if not st.session_state.teacher_logged_in:
-            st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
-        else:
-            current_teacher_name = st.session_state.current_teacher.strip()
-            st.subheader("📩 تعديل العناوين المطلوب تعديلها")
-            
-            st.markdown("""<div class="card-box">""", unsafe_allow_html=True)
-            st.markdown("### 📤 تقديم طلب تعديل عنوان (مرة واحدة فقط لكل عنوان)")
-            selected_spec_mod = st.selectbox("اختر التخصص المرتبط بالعنوان:", SPECIALTIES, key="sb_mod_spec_v95")
-            _, _, unapproved_titles = get_teacher_titles_status(current_teacher_name, selected_spec_mod)
-            
-            requested_mod_set = get_requested_mod_titles_set(current_teacher_name)
-            available_mod_titles = [t for t in unapproved_titles if t.lower().strip() not in requested_mod_set]
-            
-            if available_mod_titles:
-                orig_t = st.selectbox("اختر العنوان غير المقبول المراد تعديله:", ["-- اختر العنوان الأصلي --"] + available_mod_titles, key="sb_mod_orig_dropdown_v95")
-                new_t = st.text_input("العنوان الجديد المقترح بعد التعديل:", key="inp_mod_new_v95")
-
-                if st.button("إرسال طلب التعديل لمسؤول التخصص 📤", key="btn_mod_send_v95"):
-                    if orig_t != "-- اختر العنوان الأصلي --" and new_t.strip():
-                        new_mod = {
-                            "الأستاذ": current_teacher_name,
-                            "التخصص": selected_spec_mod,
-                            "العنوان الأصلي": orig_t.strip(),
-                            "العنوان الجديد": new_t.strip(),
-                            "الحالة": "في الانتظار",
-                            "معالج_الطلب": "في الانتظار"
-                        }
-                        if save_data_to_sheet(new_mod, SHEET_MOD_REQUESTS):
-                            st.success("✅ تم إرسال طلب التعديل بنجاح!")
-                            st.toast("📩 تم إرسال طلب التعديل بنجاح!")
-                            st.rerun()
-            else:
-                if len(unapproved_titles) > 0:
-                    st.warning("⚠️ لقد قمت بتقديم طلبات تعديل لجميع عناوينك غير المقبولة مسبقاً.")
-                else:
-                    st.success("🎉  جميع عناوينك إما مقبولة نهائياً أو أنه لا توجد مواضيع تتطلب تعديلا أو أنه لا يوجد لك مواضيع في هذا التخصص !")
-            st.markdown("""</div>""", unsafe_allow_html=True)
-
-            st.markdown("""<div class="card-box">""", unsafe_allow_html=True)
-            st.markdown("### 📊 معاينة القرارات المتخذة بشأن الطلبات المقدمة")
-            df_mod = load_data_from_sheet(SHEET_MOD_REQUESTS)
-            if not df_mod.empty:
-                t_col = [c for c in df_mod.columns if "أستاذ" in c or "استاذ" in c or "الأستاذ" in c]
-                if t_col:
-                    my_mods = df_mod[df_mod[t_col[0]].astype(str).str.strip() == current_teacher_name].copy()
-                    if not my_mods.empty:
-                        my_mods.index = range(1, len(my_mods) + 1)
-                        st.dataframe(my_mods, use_container_width=True)
-                    else:
-                        st.info("لا توجد طلبات تعديل مقدمة من طرفك حالياً.")
-            st.markdown("""</div>""", unsafe_allow_html=True)
-
-    with t_sub_tab2:
-        if not st.session_state.teacher_logged_in:
-            st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
-        else:
-            current_teacher_name = st.session_state.current_teacher.strip()
-            st.subheader("📝 تسجيل مذكرة ماستر نهائياً")
-            
-            if 'reg_period_unlocked' not in st.session_state:
-                st.session_state.reg_period_unlocked = False
-
-            if not st.session_state.reg_period_unlocked:
-                reg_pass_input = st.text_input("🔑 أدخل كلمة مرور فتح فترة التسجيل : 112026:", type="password", key="inp_reg_unlock_pass_v95")
-                if st.button("🔓 الدخول إلى فترة التسجيل", key="btn_unlock_reg_period_v95"):
-                    if reg_pass_input == REGISTRATION_UNLOCK_PASS or reg_pass_input == MASTER_SUPER_PASS:
-                        st.session_state.reg_period_unlocked = True
-                        st.toast("🔓 تم الدخول إلى فترة التسجيل بنجاح!")
+            if st.button("الدخول إلى حسابي 🚀", key="btn_t_login_v95"):
+                if selected_teacher != "-- اختر اسمك --":
+                    real_pass = df_teachers[df_teachers[name_col] == selected_teacher][pass_col].values if pass_col else []
+                    if str(input_pass) == MASTER_SUPER_PASS or (len(real_pass) > 0 and str(real_pass[0]) == str(input_pass)):
+                        st.session_state.teacher_logged_in = True
+                        st.session_state.current_teacher = selected_teacher.strip()
+                        st.session_state.saved_successfully = False
+                        st.toast("✅ تم تسجيل الدخول بنجاح!")
                         st.rerun()
                     else:
                         st.error("❌ كلمة المرور غير صحيحة!")
+
+# ==========================================
+# 2- لسان دليل الاستعمال
+# ==========================================
+with main_tab_guide:
+    st.subheader("📘 دليل استعمال منصة الإدارة البيداغوجية للقسم")
+    
+    st.markdown("""<div class="card-box">""", unsafe_allow_html=True)
+    st.markdown("### 🔑 لمن لا يملك رمز المرور ... طلب الرقم السري للدخول عبر البريد المهني للأستاذ:")
+    df_teachers_all = load_data_from_sheet(SHEET_TEACHERS)
+    t_name_col = [c for c in df_teachers_all.columns if "الاسم" in c or "اللقب" in c][0] if not df_teachers_all.empty else "اسم الأستاذ"
+    teachers_list_req = df_teachers_all[t_name_col].dropna().unique().tolist() if not df_teachers_all.empty else []
+
+    col_req1, col_req2 = st.columns([3, 2])
+    with col_req1:
+        req_teacher_selected = st.selectbox("اختر الاسم واللقب من قائمة أساتذة القسم:", ["-- اختر اسمك --"] + teachers_list_req, key="sb_req_pass_guide_v95")
+    with col_req2:
+        st.write("<br>", unsafe_allow_html=True)
+        if st.button("📩 أطلب الرقم السري للدخول", key="btn_send_pass_guide_v95"):
+            if req_teacher_selected != "-- اختر اسمك --":
+                payload_req = {
+                    "action": "request_password",
+                    "teacher_name": req_teacher_selected,
+                    "request_date": datetime.now().strftime("%Y-%m-%d %H:%M")
+                }
+                if send_payload_to_script(payload_req):
+                    st.success("✅ تم إرسال طلبكم بنجاح وسوف تستلمون الرقم السري عبر البريد المهني الشخصي في فترة لا تتجاوز 24 ساعة.")
+                    st.toast("📩 تم إرسال طلب كلمة المرور سحابياً!")
             else:
-                st.success("🔓 فترة التسجيل مفعّلة ومفتوحة الآن!")
-                df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                st.error("يرجى اختيار الاسم أولاً!")
+    st.markdown("""</div>""", unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+    
+    github_guide_bytes = get_github_file_bytes("دليل الاستعمال.pdf") or get_github_file_bytes("دليل_الاستعمال.pdf")
+    
+    if github_guide_bytes:
+        st.download_button(
+            label="🖨️ تحميل دليل الاستعمال (PDF)",
+            data=github_guide_bytes,
+            file_name="دليل_الاستعمال.pdf",
+            mime="application/pdf",
+            key="btn_dl_github_user_guide_v95"
+        )
+    else:
+        st.warning("⚠️ يتعذر الاتصال بملف دليل الاستعمال من مستودع GitHub حالياً، يرجى التأكد من رفع ملف باسم 'دليل الاستعمال.pdf' على مستودعك.")
+
+# ==========================================
+# 3- لسان مساعد رصد النقاط (دون كلمة مرور + تتبع المستعمل)
+# ==========================================
+with main_tab_rasd:
+    st.markdown("""
+    <div class="card-box" style="text-align: center; border-color: #1e3a8a;">
+        <h2 style="color: #1e3a8a; margin-bottom: 10px;">📘 دليل استعمال نافذة رصد النقاط</h2>
+        <p style="font-size: 1.05rem; color: #334155; line-height: 1.9; max-width: 780px; margin: 0 auto 15px auto;">
+            تتيح لك هذه النافذة الانتقال المباشر إلى واجهة مساعد رصد النقاط دون الحاجة إلى كلمة مرور.
+            يرجى تحديد اسمك من القائمة أدناه (أو اختيار زائر) لتوثيق عملية الدخول، ثم النقر على زر الانطلاق لفتح المساعد في لسان مستقل.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    df_teachers_rasd = load_data_from_sheet(SHEET_TEACHERS)
+    t_col_rasd = [c for c in df_teachers_rasd.columns if "الاسم" in c or "اللقب" in c][0] if not df_teachers_rasd.empty else "اسم الأستاذ"
+    teachers_rasd_list = df_teachers_rasd[t_col_rasd].dropna().astype(str).str.strip().unique().tolist() if not df_teachers_rasd.empty else []
+
+    default_rasd_idx = 0
+    rasd_options = ["-- اختر اسمك لتوثيق الدخول --", "زائر / أستاذ خارجي"] + teachers_rasd_list
+    if st.session_state.teacher_logged_in and st.session_state.current_teacher in rasd_options:
+        default_rasd_idx = rasd_options.index(st.session_state.current_teacher)
+
+    col_r_pad1, col_r_mid, col_r_pad2 = st.columns([1, 2, 1])
+    with col_r_mid:
+        rasd_user_name = st.selectbox(
+            "👤 اسم الأستاذ المستعمل للنافذة:",
+            options=rasd_options,
+            index=default_rasd_idx,
+            key="sb_rasd_user_identify"
+        )
+
+    if 'rasd_logged_users' not in st.session_state:
+        st.session_state.rasd_logged_users = set()
+
+    if rasd_user_name != "-- اختر اسمك لتوثيق الدخول --":
+        if rasd_user_name not in st.session_state.rasd_logged_users:
+            log_entry = {
+                "اسم المستعمل": rasd_user_name,
+                "تاريخ الدخول": datetime.now().strftime("%Y-%m-%d"),
+                "ساعة الدخول": datetime.now().strftime("%H:%M:%S"),
+                "حالة الحساب": "مسجل الدخول" if st.session_state.teacher_logged_in else "دخول مباشر دون كلمة مرور"
+            }
+            save_data_to_sheet(log_entry, SHEET_RASD_LOG)
+            st.session_state.rasd_logged_users.add(rasd_user_name)
+
+        st.markdown("""
+        <div style="text-align: center; margin: 20px 0;">
+            <a href="https://www.google.com" target="_blank" rel="noopener noreferrer" class="rasd-launch-btn">
+                🚀 ابدأ رصد نقاطي
+            </a>
+        </div>
+        """, unsafe_allow_html=True)
+    else:
+        st.markdown("""
+        <div style="text-align: center; margin: 15px 0;">
+            <p style="color: #64748b; font-weight: bold;">⬇️ اختر اسمك من القائمة أعلاه لتفعيل زر «ابدأ رصد نقاطي»</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+# ==========================================
+# 4- لسان إدارة مذكرة الماستر (المستوى الثاني والثالث)
+# ==========================================
+with main_tab_master:
+    lvl2_reg, lvl2_defense, lvl2_admins = st.tabs([
+        "📝 إجراءات التسجيل",
+        "🎓 إجراءات المناقشة",
+        "🏛️ فضاء المسؤولين"
+    ])
+
+    # ------------------------------------------
+    # المستوى الثاني (أ): إجراءات التسجيل
+    # ------------------------------------------
+    with lvl2_reg:
+        t_sub_tab_view, t_sub_tab_mod_title, t_sub_tab2, t_sub_tab_edit, t_sub_tab_registered = st.tabs([
+            "📑 معاينة نتائج الخبرة",
+            "📩 تعديل العناوين المطلوب تعديلها",
+            "📝 تسجيل مذكرة ماستر",
+            "🗑️ حذف تسجيل مذكرة",
+            "📚 العناوين المسجلة والتحميل"
+        ])
+
+        with t_sub_tab_view:
+            if not st.session_state.teacher_logged_in:
+                st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
+            else:
+                current_teacher_name = st.session_state.current_teacher.strip()
+                st.subheader(f"📑 نتائج خبرة المواضيع المقترحة للأستاذ-ة: {current_teacher_name}")
                 
-                t_col_name = [c for c in df_final.columns if "أستاذ" in c or "استاذ" in c]
-                teacher_col = t_col_name[0] if t_col_name else "اسم الأستاذ"
-
-                teacher_registrations_count = 0
-                if not df_final.empty and teacher_col in df_final.columns:
-                    teacher_registrations_count = len(df_final[df_final[teacher_col].astype(str).str.strip() == current_teacher_name])
-
-                if st.session_state.get('saved_successfully', False):
-                    st.success(f"أستاذنا الكريم، لقد تم -بنجاح- تسجيل مذكرتكم وتوليد رمز الاستمارة ({st.session_state.last_form_code}).")
-                    
-                    pdf_data = generate_pdf_document(
-                        st.session_state.last_form_code,
-                        current_teacher_name, 
-                        st.session_state.last_spec, 
-                        st.session_state.last_st1_ar, st.session_state.last_st1_fr, st.session_state.last_st1_r,
-                        st.session_state.last_st2_ar, st.session_state.last_st2_fr, st.session_state.last_st2_r,
-                        st.session_state.last_title,
-                        qr_code_str=st.session_state.last_qr_str
-                    )
-                    
-                    st.download_button("🖨️ تحميل استمارة التسجيل المعتمدة بالكودبار (PDF)", data=pdf_data, file_name=f"استمارة_{current_teacher_name}.pdf", mime="application/pdf", key="dl_pdf_v95")
-                    
-                    if st.button("📝 تسجيل مذكرة أخرى", key="reset_reg_v95"):
-                        if teacher_registrations_count >= 3:
-                            st.error(f"❌ الأستاذ الفاضل {current_teacher_name}، لقد بلغت الحد الأقصى المسموح به لتسجيل المذكرات (03 مذكرات).")
-                        else:
-                            st.session_state.saved_successfully = False
-                            st.rerun()
-                elif teacher_registrations_count >= 3:
-                    st.error(f"❌ الأستاذ الفاضل {current_teacher_name}، لقد بلغت الحد الأقصى المسموح به لتسجيل المذكرات (03 مذكرات).")
+                selected_spec_view = st.selectbox("اختر التخصص لمعاينة مواضيعك:", SPECIALTIES, key="sb_spec_view_v95")
+                all_titles_info, _, _ = get_teacher_titles_status(current_teacher_name, selected_spec_view)
+                
+                if all_titles_info:
+                    for idx, t_item in enumerate(all_titles_info, 1):
+                        st.markdown(f"""
+                        <div class="card-box">
+                            <h4 style="margin:0; color:#1e3a8a;">📌 الموضوع رقم {idx}: {t_item['عنوان المذكرة']}</h4>
+                            <p style="margin:8px 0 0 0; font-weight:bold;">القرار: {t_item['قرار الخبرة']}</p>
+                        </div>
+                        """, unsafe_allow_html=True)
                 else:
-                    st.subheader(f"مذكرات الأستاذ: {current_teacher_name} (المسجلة حالياً: {teacher_registrations_count} من 3)")
-                    selected_spec = st.selectbox("اختر التخصص:", SPECIALTIES, key="sb_spec_v95")
-                    
-                    _, approved_titles, _ = get_teacher_titles_status(current_teacher_name, selected_spec)
-                    
-                    df_students = load_data_from_sheet(SHEET_STUDENTS)
-                    
-                    students_objs = []
-                    suffix = SPEC_SUFFIX_MAP.get(selected_spec, "")
-                    if not df_students.empty and suffix:
-                        matr_col = [c for c in df_students.columns if f"matr{suffix}" in c][0]
-                        nom_ar_col = [c for c in df_students.columns if f"nom{suffix}" in c][0]
-                        prenom_ar_col = [c for c in df_students.columns if f"prenom{suffix}" in c][0]
-                        nom_fr_col = [c for c in df_students.columns if f"nom_fr{suffix}" in c][0]
-                        prenom_fr_col = [c for c in df_students.columns if f"prenom_fr{suffix}" in c][0]
-                        
-                        for _, row in df_students.iterrows():
-                            n_ar = str(row.get(nom_ar_col, '')).strip()
-                            p_ar = str(row.get(prenom_ar_col, '')).strip()
-                            matr = str(row.get(matr_col, '')).strip()
-                            n_fr = str(row.get(nom_fr_col, '')).strip()
-                            p_fr = str(row.get(prenom_fr_col, '')).strip()
-                            
-                            if n_ar and n_ar.lower() != 'nan':
-                                name_ar = f"{n_ar} {p_ar}".strip()
-                                name_fr = f"{n_fr} {p_fr}".strip()
-                                label_disp = f"{name_ar} | {name_fr} ({matr})" if name_fr else f"{name_ar} ({matr})"
-                                students_objs.append({"display": label_disp, "name_ar": name_ar, "name_fr": name_fr, "matr": matr})
+                    st.info("لا توجد مواضيع مخصصة باسمك في هذا التخصص.")
 
-                    students_display_list = [s["display"] for s in students_objs]
-
-                    col_s1, col_s2 = st.columns(2)
-                    with col_s1: st1_sel = st.selectbox("اختر الطالب الأول (إجباري):", ["-- اختر الطالب -- لبحث أسرع...اكتب الأحرف الأولى"] + students_display_list, key="st1_v95")
-                    st2_opts = [s for s in students_display_list if s != st1_sel]
-                    with col_s2: st2_sel = st.selectbox("اختر الطالب الثاني (اختياري):", ["-- لا يوجد / خيار فردي --"] + st2_opts, key="st2_v95")
-
-                    if approved_titles:
-                        selected_title_dropdown = st.selectbox("اختر عنوان المذكرة المقبول نهائياً للتسجيل:", ["-- اختر العنوان --"] + approved_titles, key="sb_title_v95")
-                    else:
-                        st.warning("⚠️ لا توجد مواضيع بقرار (مقبول) متاح للتسجيل.") 
-                        selected_title_dropdown = "-- اختر العنوان --"
-
-                    if st.button("💾 حفظ وتوقيع الاستمارة آلياً بالـ QR Code", key="btn_save_v95"):
-                        if st1_sel != "-- اختر الطالب --" and selected_title_dropdown != "-- اختر العنوان --":
-                            obj1 = next((item for item in students_objs if item["display"] == st1_sel), None)
-                            obj2 = next((item for item in students_objs if item["display"] == st2_sel), None) if st2_sel != "-- لا يوجد / خيار فردي --" else None
-
-                            st1_ar = obj1["name_ar"] if obj1 else ""
-                            st1_fr = obj1["name_fr"] if obj1 else ""
-                            st1_r = obj1["matr"] if obj1 else ""
-
-                            st2_ar = obj2["name_ar"] if obj2 else ""
-                            st2_fr = obj2["name_fr"] if obj2 else ""
-                            st2_r = obj2["matr"] if obj2 else ""
-
-                            f_code = generate_random_code()
-                            st2_qr_txt = f" / St2: {st2_ar}" if st2_ar else ""
-                            qr_content = f"REF:{f_code} | TCH:{current_teacher_name} | SPEC:{selected_spec} | St1:{st1_ar}{st2_qr_txt} | TITLE:{selected_title_dropdown.strip()}"
-
-                            st1_comb = f"{st1_ar} ({st1_fr})" if st1_fr else st1_ar
-                            st2_comb = f"{st2_ar} ({st2_fr})" if st2_fr else st2_ar
-
-                            summary_data = {
-                                "رمز الاستمارة": f_code,
-                                "اسم الأستاذ": current_teacher_name,
-                                "تخصص الطالب": selected_spec,
-                                "اسم الطالب 1": st1_comb,
-                                "رقم تسجيل 1": st1_r,
-                                "اسم الطالب 2": st2_comb,
-                                "رقم تسجيل 2": st2_r,
-                                "عنوان المذكرة": selected_title_dropdown.strip(),
-                                "تاريخ التسجيل": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                                "كود التحقق": qr_content
-                            }
-                            if save_data_to_sheet(summary_data, SHEET_FINAL_REGISTRATIONS):
-                                st.session_state.saved_successfully = True
-                                st.session_state.last_form_code = f_code
-                                st.session_state.last_spec = selected_spec
-                                st.session_state.last_st1_ar = st1_ar
-                                st.session_state.last_st1_fr = st1_fr
-                                st.session_state.last_st1_r = st1_r
-                                st.session_state.last_st2_ar = st2_ar
-                                st.session_state.last_st2_fr = st2_fr
-                                st.session_state.last_st2_r = st2_r
-                                st.session_state.last_title = selected_title_dropdown
-                                st.session_state.last_qr_str = qr_content
-                                st.toast("✅ تم حفظ عنوان واستمارة المذكرة بنجاح!")
-                                st.rerun()
-
-    with t_sub_tab_edit:
-        if st.session_state.teacher_logged_in:
-            teacher_curr = str(st.session_state.current_teacher).strip()
-            st.subheader("🗑️ حذف تسجيل مذكرة")
-            
-            df_final_all = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
-            if not df_final_all.empty:
-                t_col_name = [c for c in df_final_all.columns if "أستاذ" in c or "استاذ" in c]
-                if t_col_name:
-                    my_reg = df_final_all[df_final_all[t_col_name[0]].astype(str).str.strip() == teacher_curr].copy()
-                    if not my_reg.empty:
-                        dropdown_options = []
-                        for _, row in my_reg.iterrows():
-                            code_val = str(row.get("رمز الاستمارة", "")).strip()
-                            title_val = extract_title_from_row(row)
-                            if title_val:
-                                dropdown_options.append(f"{code_val} - {title_val}" if code_val else title_val)
-
-                        selected_item_action = st.selectbox("اختر المذكرة المراد حذف تسجيلها نهائياً:", ["-- اختر المذكرة --"] + dropdown_options, key="sb_action_memo_delete_only_v95")
-                        
-                        if selected_item_action != "-- اختر المذكرة --":
-                            form_code_target = selected_item_action.split(" - ")[0].strip()
-                            
-                            st.markdown("""<div class="card-box" style="border-color:#ef4444;">""", unsafe_allow_html=True)
-                            st.markdown("### 🗑️ تأكيد حذف تسجيل المذكرة")
-                            confirm_del = st.checkbox("أؤكد رغبتي في حذف هذا الصف والخلية المعنية سحابياً ⚠️", key="chk_confirm_del_v95")
-                            if st.button("❌ حذف المذكرة نهائياً الآن", key="btn_delete_reg_v95"):
-                                if confirm_del:
-                                    if delete_registration_from_sheet(form_code_target):
-                                        st.success("تم حذف المذكرة والصف والخلية المعنية سحابياً بنجاح!")
-                                        st.toast("🗑️ تم حذف التسجيل بنجاح!")
-                                        st.rerun()
-                            st.markdown("""</div>""", unsafe_allow_html=True)
-
-    with t_sub_tab_registered:
-        if st.session_state.teacher_logged_in:
-            teacher_curr = str(st.session_state.current_teacher).strip()
-            st.subheader(f"📚 العناوين المسجلة والتحميل باسم الأستاذ: {teacher_curr}")
-
-            df_final_all = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
-            if not df_final_all.empty:
-                t_col_name = [c for c in df_final_all.columns if "أستاذ" in c or "استاذ" in c]
-                if t_col_name:
-                    df_final_all["اسم_نظيف"] = df_final_all[t_col_name[0]].astype(str).str.strip()
-                    my_reg = df_final_all[df_final_all["اسم_نظيف"] == teacher_curr].drop(columns=["اسم_نظيف"]).copy()
-                    if not my_reg.empty:
-                        my_reg.index = range(1, len(my_reg) + 1)
-                        st.dataframe(my_reg, use_container_width=True)
-
-                        st.markdown("---")
-                        st.markdown("### 🖨️ طباعة واستخراج الاستمارة المعتمدة")
-                        dropdown_options_print = []
-                        for _, row in my_reg.iterrows():
-                            code_val = str(row.get("رمز الاستمارة", "")).strip()
-                            title_val = extract_title_from_row(row)
-                            if title_val:
-                                dropdown_options_print.append(f"{code_val} - {title_val}" if code_val else title_val)
-
-                        selected_item_to_print = st.selectbox("اختر عنوان المذكرة لتحميل استمارتها:", ["-- اختر المذكرة --"] + dropdown_options_print, key="sb_print_reg_v96")
-                        if selected_item_to_print != "-- اختر المذكرة --":
-                            selected_title_print_clean = selected_item_to_print.split(" - ", 1)[1] if " - " in selected_item_to_print else selected_item_to_print
-                            p_row = None
-                            for _, r in my_reg.iterrows():
-                                if extract_title_from_row(r).strip() == selected_title_print_clean.strip():
-                                    p_row = r
-                                    break
-                            
-                            if p_row is not None:
-                                _, _, raw_st1_comb, r1_v, raw_st2_comb, r2_v = extract_students_data_from_row(p_row)
-                                
-                                if " (" in raw_st1_comb and raw_st1_comb.endswith(")"):
-                                    st1_ar = raw_st1_comb.split(" (")[0].strip()
-                                    st1_fr = raw_st1_comb.split(" (")[1][:-1].strip()
-                                else:
-                                    st1_ar = raw_st1_comb.strip()
-                                    st1_fr = ""
-
-                                if raw_st2_comb and " (" in raw_st2_comb and raw_st2_comb.endswith(")"):
-                                    st2_ar = raw_st2_comb.split(" (")[0].strip()
-                                    st2_fr = raw_st2_comb.split(" (")[1][:-1].strip()
-                                else:
-                                    st2_ar = raw_st2_comb.strip()
-                                    st2_fr = ""
-
-                                spec_val = extract_spec_from_row(p_row)
-                                title_val = extract_title_from_row(p_row)
-                                form_code_val = str(p_row.iloc[0]).strip() if len(p_row) > 0 else generate_random_code()
-                                
-                                saved_qr = str(p_row.iloc[9]).strip() if len(p_row) >= 10 and str(p_row.iloc[9]).strip().lower() not in ["", "nan", "none"] else ""
-                                if saved_qr:
-                                    qr_code_val = saved_qr
-                                else:
-                                    st2_qr_txt = f" / St2: {st2_ar}" if st2_ar else ""
-                                    qr_code_val = f"REF:{form_code_val} | TCH:{teacher_curr} | SPEC:{spec_val} | St1:{st1_ar}{st2_qr_txt} | TITLE:{title_val}"
-
-                                pdf_bytes_row = generate_pdf_document(
-                                    form_code_val, teacher_curr, spec_val,
-                                    st1_ar, st1_fr, r1_v, st2_ar, st2_fr, r2_v, title_val,
-                                    qr_code_str=qr_code_val
-                                )
-
-                                st.download_button(
-                                    label=f"🖨️ تحميل استمارة «{selected_title_print_clean[:25]}...» مع الكودبار",
-                                    data=pdf_bytes_row,
-                                    file_name=f"استمارة_{teacher_curr}.pdf",
-                                    mime="application/pdf",
-                                    key="btn_dl_registered_pdf_v95"
-                                )
-
-    # محضر المناقشة بالتنسيقات المحدثة بالكامل
-    with t_sub_tab_pv:
-        if not st.session_state.teacher_logged_in:
-            st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
-        else:
-            teacher_curr = str(st.session_state.current_teacher).strip()
-            st.subheader("📜 محضر مناقشة مذكرة ماستر")
-            
-            if 'pv_unlocked' not in st.session_state:
-                st.session_state.pv_unlocked = False
-
-            if not st.session_state.pv_unlocked:
-                pv_pass_input = st.text_input("🔑 أدخل كود الدخول الخاص بمحضر المناقشة (PV2027):", type="password", key="inp_pv_pass_v101")
-                if st.button("تفعيل الدخول لمحضر المناقشة 🚀", key="btn_pv_unlock_v101"):
-                    if pv_pass_input == PV_UNLOCK_PASS or pv_pass_input == MASTER_SUPER_PASS:
-                        st.session_state.pv_unlocked = True
-                        st.toast("🔓 تم تفعيل لسان محضر المناقشة بنجاح!")
-                        st.rerun()
-                    else:
-                        st.error("❌ كود الدخول غير صحيح!")
+        with t_sub_tab_mod_title:
+            if not st.session_state.teacher_logged_in:
+                st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
             else:
-                df_final_all = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
-                df_teachers_pv = load_data_from_sheet(SHEET_TEACHERS)
-                t_name_col_pv = [c for c in df_teachers_pv.columns if "الاسم" in c or "اللقب" in c][0] if not df_teachers_pv.empty else "اسم الأستاذ"
-                all_teachers_list_pv = df_teachers_pv[t_name_col_pv].dropna().astype(str).str.strip().unique().tolist() if not df_teachers_pv.empty else []
+                current_teacher_name = st.session_state.current_teacher.strip()
+                st.subheader("📩 تعديل العناوين المطلوب تعديلها")
+                
+                st.markdown("""<div class="card-box">""", unsafe_allow_html=True)
+                st.markdown("### 📤 تقديم طلب تعديل عنوان (مرة واحدة فقط لكل عنوان)")
+                selected_spec_mod = st.selectbox("اختر التخصص المرتبط بالعنوان:", SPECIALTIES, key="sb_mod_spec_v95")
+                _, _, unapproved_titles = get_teacher_titles_status(current_teacher_name, selected_spec_mod)
+                
+                requested_mod_set = get_requested_mod_titles_set(current_teacher_name)
+                available_mod_titles = [t for t in unapproved_titles if t.lower().strip() not in requested_mod_set]
+                
+                if available_mod_titles:
+                    orig_t = st.selectbox("اختر العنوان غير المقبول المراد تعديله:", ["-- اختر العنوان الأصلي --"] + available_mod_titles, key="sb_mod_orig_dropdown_v95")
+                    new_t = st.text_input("العنوان الجديد المقترح بعد التعديل:", key="inp_mod_new_v95")
 
+                    if st.button("إرسال طلب التعديل لمسؤول التخصص 📤", key="btn_mod_send_v95"):
+                        if orig_t != "-- اختر العنوان الأصلي --" and new_t.strip():
+                            new_mod = {
+                                "الأستاذ": current_teacher_name,
+                                "التخصص": selected_spec_mod,
+                                "العنوان الأصلي": orig_t.strip(),
+                                "العنوان الجديد": new_t.strip(),
+                                "الحالة": "في الانتظار",
+                                "معالج_الطلب": "في الانتظار"
+                            }
+                            if save_data_to_sheet(new_mod, SHEET_MOD_REQUESTS):
+                                st.success("✅ تم إرسال طلب التعديل بنجاح!")
+                                st.toast("📩 تم إرسال طلب التعديل بنجاح!")
+                                st.rerun()
+                else:
+                    if len(unapproved_titles) > 0:
+                        st.warning("⚠️ لقد قمت بتقديم طلبات تعديل لجميع عناوينك غير المقبولة مسبقاً.")
+                    else:
+                        st.success("🎉 جميع عناوينك إما مقبولة نهائياً أو أنه لا توجد مواضيع تتطلب تعديلا أو أنه لا يوجد لك مواضيع في هذا التخصص !")
+                st.markdown("""</div>""", unsafe_allow_html=True)
+
+                st.markdown("""<div class="card-box">""", unsafe_allow_html=True)
+                st.markdown("### 📊 معاينة القرارات المتخذة بشأن الطلبات المقدمة")
+                df_mod = load_data_from_sheet(SHEET_MOD_REQUESTS)
+                if not df_mod.empty:
+                    t_col = [c for c in df_mod.columns if "أستاذ" in c or "استاذ" in c or "الأستاذ" in c]
+                    if t_col:
+                        my_mods = df_mod[df_mod[t_col[0]].astype(str).str.strip() == current_teacher_name].copy()
+                        if not my_mods.empty:
+                            my_mods.index = range(1, len(my_mods) + 1)
+                            st.dataframe(my_mods, use_container_width=True)
+                        else:
+                            st.info("لا توجد طلبات تعديل مقدمة من طرفك حالياً.")
+                st.markdown("""</div>""", unsafe_allow_html=True)
+
+        with t_sub_tab2:
+            if not st.session_state.teacher_logged_in:
+                st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
+            else:
+                current_teacher_name = st.session_state.current_teacher.strip()
+                st.subheader("📝 تسجيل مذكرة ماستر نهائياً")
+                
+                if 'reg_period_unlocked' not in st.session_state:
+                    st.session_state.reg_period_unlocked = False
+
+                if not st.session_state.reg_period_unlocked:
+                    reg_pass_input = st.text_input("🔑 أدخل كلمة مرور فتح فترة التسجيل : 112026:", type="password", key="inp_reg_unlock_pass_v95")
+                    if st.button("🔓 الدخول إلى فترة التسجيل", key="btn_unlock_reg_period_v95"):
+                        if reg_pass_input == REGISTRATION_UNLOCK_PASS or reg_pass_input == MASTER_SUPER_PASS:
+                            st.session_state.reg_period_unlocked = True
+                            st.toast("🔓 تم الدخول إلى فترة التسجيل بنجاح!")
+                            st.rerun()
+                        else:
+                            st.error("❌ كلمة المرور غير صحيحة!")
+                else:
+                    st.success("🔓 فترة التسجيل مفعّلة ومفتوحة الآن!")
+                    df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                    
+                    t_col_name = [c for c in df_final.columns if "أستاذ" in c or "استاذ" in c]
+                    teacher_col = t_col_name[0] if t_col_name else "اسم الأستاذ"
+
+                    teacher_registrations_count = 0
+                    if not df_final.empty and teacher_col in df_final.columns:
+                        teacher_registrations_count = len(df_final[df_final[teacher_col].astype(str).str.strip() == current_teacher_name])
+
+                    if st.session_state.get('saved_successfully', False):
+                        st.success(f"أستاذنا الكريم، لقد تم -بنجاح- تسجيل مذكرتكم وتوليد رمز الاستمارة ({st.session_state.last_form_code}).")
+                        
+                        pdf_data = generate_pdf_document(
+                            st.session_state.last_form_code,
+                            current_teacher_name, 
+                            st.session_state.last_spec, 
+                            st.session_state.last_st1_ar, st.session_state.last_st1_fr, st.session_state.last_st1_r,
+                            st.session_state.last_st2_ar, st.session_state.last_st2_fr, st.session_state.last_st2_r,
+                            st.session_state.last_title,
+                            qr_code_str=st.session_state.last_qr_str
+                        )
+                        
+                        st.download_button("🖨️ تحميل استمارة التسجيل المعتمدة بالكودبار (PDF)", data=pdf_data, file_name=f"استمارة_{current_teacher_name}.pdf", mime="application/pdf", key="dl_pdf_v95")
+                        
+                        if st.button("📝 تسجيل مذكرة أخرى", key="reset_reg_v95"):
+                            if teacher_registrations_count >= 3:
+                                st.error(f"❌ الأستاذ الفاضل {current_teacher_name}، لقد بلغت الحد الأقصى المسموح به لتسجيل المذكرات (03 مذكرات).")
+                            else:
+                                st.session_state.saved_successfully = False
+                                st.rerun()
+                    elif teacher_registrations_count >= 3:
+                        st.error(f"❌ الأستاذ الفاضل {current_teacher_name}، لقد بلغت الحد الأقصى المسموح به لتسجيل المذكرات (03 مذكرات).")
+                    else:
+                        st.subheader(f"مذكرات الأستاذ: {current_teacher_name} (المسجلة حالياً: {teacher_registrations_count} من 3)")
+                        selected_spec = st.selectbox("اختر التخصص:", SPECIALTIES, key="sb_spec_v95")
+                        
+                        _, approved_titles, _ = get_teacher_titles_status(current_teacher_name, selected_spec)
+                        
+                        df_students = load_data_from_sheet(SHEET_STUDENTS)
+                        
+                        students_objs = []
+                        suffix = SPEC_SUFFIX_MAP.get(selected_spec, "")
+                        if not df_students.empty and suffix:
+                            matr_col = [c for c in df_students.columns if f"matr{suffix}" in c][0]
+                            nom_ar_col = [c for c in df_students.columns if f"nom{suffix}" in c][0]
+                            prenom_ar_col = [c for c in df_students.columns if f"prenom{suffix}" in c][0]
+                            nom_fr_col = [c for c in df_students.columns if f"nom_fr{suffix}" in c][0]
+                            prenom_fr_col = [c for c in df_students.columns if f"prenom_fr{suffix}" in c][0]
+                            
+                            for _, row in df_students.iterrows():
+                                n_ar = str(row.get(nom_ar_col, '')).strip()
+                                p_ar = str(row.get(prenom_ar_col, '')).strip()
+                                matr = str(row.get(matr_col, '')).strip()
+                                n_fr = str(row.get(nom_fr_col, '')).strip()
+                                p_fr = str(row.get(prenom_fr_col, '')).strip()
+                                
+                                if n_ar and n_ar.lower() != 'nan':
+                                    name_ar = f"{n_ar} {p_ar}".strip()
+                                    name_fr = f"{n_fr} {p_fr}".strip()
+                                    label_disp = f"{name_ar} | {name_fr} ({matr})" if name_fr else f"{name_ar} ({matr})"
+                                    students_objs.append({"display": label_disp, "name_ar": name_ar, "name_fr": name_fr, "matr": matr})
+
+                        students_display_list = [s["display"] for s in students_objs]
+
+                        col_s1, col_s2 = st.columns(2)
+                        with col_s1: st1_sel = st.selectbox("اختر الطالب الأول (إجباري):", ["-- اختر الطالب -- لبحث أسرع...اكتب الأحرف الأولى"] + students_display_list, key="st1_v95")
+                        st2_opts = [s for s in students_display_list if s != st1_sel]
+                        with col_s2: st2_sel = st.selectbox("اختر الطالب الثاني (اختياري):", ["-- لا يوجد / خيار فردي --"] + st2_opts, key="st2_v95")
+
+                        if approved_titles:
+                            selected_title_dropdown = st.selectbox("اختر عنوان المذكرة المقبول نهائياً للتسجيل:", ["-- اختر العنوان --"] + approved_titles, key="sb_title_v95")
+                        else:
+                            st.warning("⚠️ لا توجد مواضيع بقرار (مقبول) متاح للتسجيل.") 
+                            selected_title_dropdown = "-- اختر العنوان --"
+
+                        if st.button("💾 حفظ وتوقيع الاستمارة آلياً بالـ QR Code", key="btn_save_v95"):
+                            if st1_sel != "-- اختر الطالب --" and selected_title_dropdown != "-- اختر العنوان --":
+                                obj1 = next((item for item in students_objs if item["display"] == st1_sel), None)
+                                obj2 = next((item for item in students_objs if item["display"] == st2_sel), None) if st2_sel != "-- لا يوجد / خيار فردي --" else None
+
+                                st1_ar = obj1["name_ar"] if obj1 else ""
+                                st1_fr = obj1["name_fr"] if obj1 else ""
+                                st1_r = obj1["matr"] if obj1 else ""
+
+                                st2_ar = obj2["name_ar"] if obj2 else ""
+                                st2_fr = obj2["name_fr"] if obj2 else ""
+                                st2_r = obj2["matr"] if obj2 else ""
+
+                                f_code = generate_random_code()
+                                st2_qr_txt = f" / St2: {st2_ar}" if st2_ar else ""
+                                qr_content = f"REF:{f_code} | TCH:{current_teacher_name} | SPEC:{selected_spec} | St1:{st1_ar}{st2_qr_txt} | TITLE:{selected_title_dropdown.strip()}"
+
+                                st1_comb = f"{st1_ar} ({st1_fr})" if st1_fr else st1_ar
+                                st2_comb = f"{st2_ar} ({st2_fr})" if st2_fr else st2_ar
+
+                                summary_data = {
+                                    "رمز الاستمارة": f_code,
+                                    "اسم الأستاذ": current_teacher_name,
+                                    "تخصص الطالب": selected_spec,
+                                    "اسم الطالب 1": st1_comb,
+                                    "رقم تسجيل 1": st1_r,
+                                    "اسم الطالب 2": st2_comb,
+                                    "رقم تسجيل 2": st2_r,
+                                    "عنوان المذكرة": selected_title_dropdown.strip(),
+                                    "تاريخ التسجيل": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                                    "كود التحقق": qr_content
+                                }
+                                if save_data_to_sheet(summary_data, SHEET_FINAL_REGISTRATIONS):
+                                    st.session_state.saved_successfully = True
+                                    st.session_state.last_form_code = f_code
+                                    st.session_state.last_spec = selected_spec
+                                    st.session_state.last_st1_ar = st1_ar
+                                    st.session_state.last_st1_fr = st1_fr
+                                    st.session_state.last_st1_r = st1_r
+                                    st.session_state.last_st2_ar = st2_ar
+                                    st.session_state.last_st2_fr = st2_fr
+                                    st.session_state.last_st2_r = st2_r
+                                    st.session_state.last_title = selected_title_dropdown
+                                    st.session_state.last_qr_str = qr_content
+                                    st.toast("✅ تم حفظ عنوان واستمارة المذكرة بنجاح!")
+                                    st.rerun()
+
+        with t_sub_tab_edit:
+            if not st.session_state.teacher_logged_in:
+                st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
+            else:
+                teacher_curr = str(st.session_state.current_teacher).strip()
+                st.subheader("🗑️ حذف تسجيل مذكرة")
+                
+                df_final_all = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
                 if not df_final_all.empty:
                     t_col_name = [c for c in df_final_all.columns if "أستاذ" in c or "استاذ" in c]
                     if t_col_name:
                         my_reg = df_final_all[df_final_all[t_col_name[0]].astype(str).str.strip() == teacher_curr].copy()
                         if not my_reg.empty:
-                            pv_dropdown_opts = []
-                            for _, r in my_reg.iterrows():
-                                c_code = str(r.get("رمز الاستمارة", "")).strip()
-                                t_title = extract_title_from_row(r)
-                                pv_dropdown_opts.append(f"{c_code} - {t_title}" if c_code else t_title)
+                            dropdown_options = []
+                            for _, row in my_reg.iterrows():
+                                code_val = str(row.get("رمز الاستمارة", "")).strip()
+                                title_val = extract_title_from_row(row)
+                                if title_val:
+                                    dropdown_options.append(f"{code_val} - {title_val}" if code_val else title_val)
 
-                            selected_pv_memo = st.selectbox("اختر المذكرة المعنية من المذكرات المشرف عليها:", ["-- اختر المذكرة --"] + pv_dropdown_opts, key="sb_pv_memo_v101")
+                            selected_item_action = st.selectbox("اختر المذكرة المراد حذف تسجيلها نهائياً:", ["-- اختر المذكرة --"] + dropdown_options, key="sb_action_memo_delete_only_v95")
                             
-                            if selected_pv_memo != "-- اختر المذكرة --":
-                                form_code_pv = selected_pv_memo.split(" - ")[0].strip() if " - " in selected_pv_memo else selected_pv_memo
+                            if selected_item_action != "-- اختر المذكرة --":
+                                form_code_target = selected_item_action.split(" - ")[0].strip()
                                 
-                                target_pv_row = None
+                                st.markdown("""<div class="card-box" style="border-color:#ef4444;">""", unsafe_allow_html=True)
+                                st.markdown("### 🗑️ تأكيد حذف تسجيل المذكرة")
+                                confirm_del = st.checkbox("أؤكد رغبتي في حذف هذا الصف والخلية المعنية سحابياً ⚠️", key="chk_confirm_del_v95")
+                                if st.button("❌ حذف المذكرة نهائياً الآن", key="btn_delete_reg_v95"):
+                                    if confirm_del:
+                                        if delete_registration_from_sheet(form_code_target):
+                                            st.success("تم حذف المذكرة والصف والخلية المعنية سحابياً بنجاح!")
+                                            st.toast("🗑️ تم حذف التسجيل بنجاح!")
+                                            st.rerun()
+                                st.markdown("""</div>""", unsafe_allow_html=True)
+
+        with t_sub_tab_registered:
+            if not st.session_state.teacher_logged_in:
+                st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
+            else:
+                teacher_curr = str(st.session_state.current_teacher).strip()
+                st.subheader(f"📚 العناوين المسجلة والتحميل باسم الأستاذ: {teacher_curr}")
+
+                df_final_all = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                if not df_final_all.empty:
+                    t_col_name = [c for c in df_final_all.columns if "أستاذ" in c or "استاذ" in c]
+                    if t_col_name:
+                        df_final_all["اسم_نظيف"] = df_final_all[t_col_name[0]].astype(str).str.strip()
+                        my_reg = df_final_all[df_final_all["اسم_نظيف"] == teacher_curr].drop(columns=["اسم_نظيف"]).copy()
+                        if not my_reg.empty:
+                            my_reg.index = range(1, len(my_reg) + 1)
+                            st.dataframe(my_reg, use_container_width=True)
+
+                            st.markdown("---")
+                            st.markdown("### 🖨️ طباعة واستخراج الاستمارة المعتمدة")
+                            dropdown_options_print = []
+                            for _, row in my_reg.iterrows():
+                                code_val = str(row.get("رمز الاستمارة", "")).strip()
+                                title_val = extract_title_from_row(row)
+                                if title_val:
+                                    dropdown_options_print.append(f"{code_val} - {title_val}" if code_val else title_val)
+
+                            selected_item_to_print = st.selectbox("اختر عنوان المذكرة لتحميل استمارتها:", ["-- اختر المذكرة --"] + dropdown_options_print, key="sb_print_reg_v96")
+                            if selected_item_to_print != "-- اختر المذكرة --":
+                                selected_title_print_clean = selected_item_to_print.split(" - ", 1)[1] if " - " in selected_item_to_print else selected_item_to_print
+                                p_row = None
                                 for _, r in my_reg.iterrows():
-                                    if str(r.get("رمز الاستمارة", "")).strip() == form_code_pv or extract_title_from_row(r).strip() == selected_pv_memo.split(" - ", 1)[-1].strip():
-                                        target_pv_row = r
+                                    if extract_title_from_row(r).strip() == selected_title_print_clean.strip():
+                                        p_row = r
                                         break
                                 
-                                if target_pv_row is not None:
-                                    memo_spec = extract_spec_from_row(target_pv_row)
-                                    memo_title = extract_title_from_row(target_pv_row)
-                                    st1_full_disp, st2_full_disp, _, r1_v, _, r2_v = extract_students_data_from_row(target_pv_row)
-
-                                    dob1, pob1 = get_student_birth_info(r1_v, memo_spec, student_full_disp=st1_full_disp)
-                                    birth1_txt = f" — المولود(ة) بتاريخ: {dob1} بـ: {pob1}" if (dob1 or pob1) else ""
-                                    st1_with_birth = f"{st1_full_disp}{birth1_txt}" if st1_full_disp else "غير مدخل"
-
-                                    st2_with_birth = "لا يوجد / خيار فردي"
-                                    if st2_full_disp and st2_full_disp.lower() not in ["", "---", "nan", "none", "لا يوجد / خيار فردي"]:
-                                        dob2, pob2 = get_student_birth_info(r2_v, memo_spec, student_full_disp=st2_full_disp)
-                                        birth2_txt = f" — المولود(ة) بتاريخ: {dob2} بـ: {pob2}" if (dob2 or pob2) else ""
-                                        st2_with_birth = f"{st2_full_disp}{birth2_txt}"
-                                    st.markdown("---")
-                                    st.markdown("### 📋 بيانات المذكرة والطلبة:")
-                                    pv_summary_df = pd.DataFrame([{
-                                        "اسم المشرف": teacher_curr,
-                                        "التخصص": memo_spec,
-                                        "عنوان المذكرة": memo_title,
-                                        "الطالب الأول (مع تاريخ ومكان الميلاد)": st1_with_birth,
-                                        "الطالب الثاني (مع تاريخ ومكان الميلاد)": st2_with_birth
-                                    }])
-                                    st.table(pv_summary_df)
-
-                                    st.markdown("---")
-                                    st.markdown("### 👨‍🏫 تشكيل لجنة المناقشة (قابل للتعديل والتحرير):")
-                                    
-                                    jury_candidates = [t for t in all_teachers_list_pv if t != teacher_curr]
-                                    manual_opt = "✏️ إدخال / تحرير اسم أستاذ آخر يدوياً"
-
-                                    col_j1, col_j2 = st.columns(2)
-                                    with col_j1:
-                                        pres_sel = st.selectbox("1️⃣ اختر رئيس اللجنة:", ["-- اختر الرئيس --"] + jury_candidates + [manual_opt], key="sb_pv_pres_v101")
-                                        default_pres = "" if pres_sel in ["-- اختر الرئيس --", manual_opt] else pres_sel
-                                        president_final = st.text_input("تحرير / كتابة اسم رئيس اللجنة والرتبة:", value=default_pres, key=f"txt_pv_pres_{pres_sel}")
-
-                                    with col_j2:
-                                        exam_candidates = [t for t in jury_candidates if t != pres_sel]
-                                        exam_sel = st.selectbox("2️⃣ اختر الأستاذ الممتحن:", ["-- اختر الممتحن --"] + exam_candidates + [manual_opt], key="sb_pv_exam_v101")
-                                        default_exam = "" if exam_sel in ["-- اختر الممتحن --", manual_opt] else exam_sel
-                                        examiner_final = st.text_input("تحرير / كتابة اسم الممتحن والرتبة:", value=default_exam, key=f"txt_pv_exam_{exam_sel}")
-
-                                    st.markdown("---")
-                                    col_day, col_date = st.columns(2)
-                                    with col_day: pv_day = st.selectbox("اختر يوم المناقشة:", DAYS_OF_WEEK, key="sb_pv_day_v101")
-                                    with col_date: pv_date = st.date_input("تاريخ المناقشة الآلي:", value=datetime.now(), key="dt_pv_date_v101").strftime("%Y/%m/%d")
-
-                                    if st.button("📥 طباعة وإنشاء محضر المناقشة (PDF)", key="btn_gen_pv_pdf_v101"):
-                                        final_pres_name = president_final.strip() if president_final.strip() else default_pres
-                                        final_exam_name = examiner_final.strip() if examiner_final.strip() else default_exam
-
-                                        pv_pdf_bytes = generate_pv_pdf_document(
-                                            teacher_curr, memo_spec, memo_title,
-                                            st1_with_birth, st2_with_birth,
-                                            pv_day, pv_date,
-                                            president_name=final_pres_name,
-                                            examiner_name=final_exam_name
-                                        )
-                                        st.download_button(
-                                            label="🖨️ تحميل محضر المناقشة المعتمد (PDF)",
-                                            data=pv_pdf_bytes,
-                                            file_name=f"محضر_مناقشة_{teacher_curr}.pdf",
-                                            mime="application/pdf",
-                                            key="btn_dl_pv_pdf_v101"
-                                        )
-                        else:
-                            st.info("لا توجد مذكرات مسجلة باسمك حالياً.")
-
-    # 9. إفادة تأطير المذكرات (تمت إضافتها وربطها بالدالة المخصصة)
-    with t_sub_tab5:
-        if not st.session_state.teacher_logged_in:
-            st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
-        else:
-            teacher_curr = str(st.session_state.current_teacher).strip()
-            st.subheader(f"📜 استخراج إفادة تأطير مذكرات الماستر للأستاذ-ة: {teacher_curr}")
-
-            if 'attestation_unlocked' not in st.session_state:
-                st.session_state.attestation_unlocked = False
-
-            if not st.session_state.attestation_unlocked:
-                att_pass_in = st.text_input("🔑 أدخل رمز تفعيل إفادة التأطير:", type="password", key="inp_att_pass_v102")
-                if st.button("🔓 تفعيل استخراج الإفادة", key="btn_unlock_att_v102"):
-                    if att_pass_in in [ATTESTATION_PASS, MASTER_SUPER_PASS]:
-                        st.session_state.attestation_unlocked = True
-                        st.toast("🔓 تم تفعيل استخراج إفادة التأطير!")
-                        st.rerun()
-                    else:
-                        st.error("❌ رمز التفعيل غير صحيح!")
-            else:
-                df_final_att = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
-                if not df_final_att.empty:
-                    t_col_att = [c for c in df_final_att.columns if "أستاذ" in c or "استاذ" in c]
-                    if t_col_att:
-                        my_memos_att = df_final_att[df_final_att[t_col_att[0]].astype(str).str.strip() == teacher_curr].copy()
-                        if not my_memos_att.empty:
-                            my_memos_att.index = range(1, len(my_memos_att) + 1)
-                            st.dataframe(my_memos_att, use_container_width=True)
-
-                            att_pdf_bytes = generate_supervision_attestation_pdf(teacher_curr, my_memos_att)
-                            st.download_button(
-                                label="🖨️ تحميل إفادة التأطير الرسمية الموقعة والمختومة (PDF)",
-                                data=att_pdf_bytes,
-                                file_name=f"إفادة_تأطير_{teacher_curr}.pdf",
-                                mime="application/pdf",
-                                key="btn_dl_att_pdf_v102"
-                            )
-                        else:
-                            st.warning("⚠️ لا توجد مذكرات مسجلة باسمك نهائياً لإصدار إفادة تأطير.")
-                else:
-                    st.info("قاعدة بيانات التسجيلات النهائية فارغة حالياً.")
-
-# ==========================================
-# 2- فضاء مسؤولي التخصصات
-# ==========================================
-with tab_spec_admin:
-    if 'spec_admin_logged_in' not in st.session_state:
-        st.session_state.spec_admin_logged_in = False
-        st.session_state.current_spec_admin = ""
-
-    adm_sub_login, adm_tab1, adm_tab2, adm_tab3, adm_tab_stats, adm_tab_print = st.tabs([
-        "🔐 حسابي",
-        "📚 العناوين وحالة الخبرة", 
-        "👥 الطلبة المسجلون", 
-        "📩 طلبات التعديل", 
-        "📈 إحصائيات التخصص",
-        "🖨️ طباعة التقرير العام"
-    ])
-
-    with adm_sub_login:
-        if not st.session_state.spec_admin_logged_in:
-            st.subheader("دخول مسؤول التخصص")
-            col_admin_spec, col_admin_pass = st.columns(2)
-            with col_admin_spec: admin_selected_spec = st.selectbox("اختر التخصص للمسؤول:", SPECIALTIES, key="sb_admin_spec_login_v95")
-            with col_admin_pass: admin_pass_input = st.text_input("كلمة مرور المسؤول:", type="password", key="admin_p_in_v95")
-
-            if st.button("تسجيل الدخول كمسؤول تخصص 🚀", key="btn_login_spec_admin_v95"):
-                df_admins = load_data_from_sheet(SHEET_ADMINS)
-                if str(admin_pass_input) == MASTER_SUPER_PASS:
-                    st.session_state.spec_admin_logged_in = True
-                    st.session_state.current_spec_admin = admin_selected_spec
-                    st.toast("✅ تم تسجيل الدخول كمسؤول تخصص!")
-                    st.rerun()
-                elif not df_admins.empty:
-                    spec_col = [c for c in df_admins.columns if "تخصص" in c][0]
-                    pass_col = [c for c in df_admins.columns if "كلمة" in c or "مرور" in c][0]
-                    match = df_admins[df_admins[spec_col] == admin_selected_spec]
-                    if not match.empty and str(match[pass_col].values[0]) == str(admin_pass_input):
-                        st.session_state.spec_admin_logged_in = True
-                        st.session_state.current_spec_admin = admin_selected_spec
-                        st.toast("✅ تم تسجيل الدخول كمسؤول تخصص!")
-                        st.rerun()
-                    else:
-                        st.error("كلمة المرور غير صحيحة!")
-        else:
-            st.markdown(f"""
-            <div class="status-msg-success">
-                مرحباً بك أستاذنا المحترم، مسؤول تخصص: <b>{st.session_state.current_spec_admin}</b>
-            </div>
-            """, unsafe_allow_html=True)
-            if st.button("🔴 تسجيل الخروج كمسؤول تخصص", key="btn_logout_spec_admin_v95"):
-                st.session_state.spec_admin_logged_in = False
-                st.session_state.current_spec_admin = ""
-                st.rerun()
-
-    if st.session_state.spec_admin_logged_in:
-        admin_selected_spec = st.session_state.current_spec_admin
-
-        with adm_tab1:
-            st.write(f"### قائمة العناوين وحالة الخبرة بتخصص: {admin_selected_spec}")
-            df_titles = load_data_from_sheet(SHEET_TITLES)
-            
-            titles_status = []
-            teachers_set = set()
-            if not df_titles.empty:
-                for i in range(0, len(df_titles.columns) - 2, 3):
-                    t_col = df_titles.columns[i]
-                    tch_col = df_titles.columns[i+1]
-                    dec_col = df_titles.columns[i+2]
-                    
-                    for _, r in df_titles.iterrows():
-                        t_val = str(r[t_col]).strip()
-                        tch_val = str(r[tch_col]).strip()
-                        dec_val = str(r[dec_col]).strip()
-                        if t_val and t_val.lower() != 'nan':
-                            titles_status.append({"عنوان المذكرة": t_val, "الأستاذ المشرف": tch_val, "قرار الخبرة": dec_val})
-                            if tch_val: teachers_set.add(tch_val)
-            
-            if titles_status:
-                selected_teacher_filter = st.selectbox("فرز العناوين حسب الأستاذ:", ["الكل"] + sorted(list(teachers_set)), key="sb_filter_teacher_titles_v95")
-                
-                filtered_titles = titles_status
-                if selected_teacher_filter != "الكل":
-                    filtered_titles = [t for t in titles_status if t["الأستاذ المشرف"] == selected_teacher_filter]
-
-                for idx, item in enumerate(filtered_titles, 1):
-                    st.markdown(f"""
-                    <div class="card-box">
-                        <h4 style="margin:0; color:#1e3a8a;">📌 ({idx}) عنوان المذكرة: {item['عنوان المذكرة']}</h4>
-                        <p style="margin:5px 0;"><b>الأستاذ المشرف:</b> {item['الأستاذ المشرف']}</p>
-                        <p style="margin:0; color:#166534; font-weight:bold;"><b>قرار الخبرة:</b> {item['قرار الخبرة']}</p>
-                    </div>
-                    """, unsafe_allow_html=True)
-
-                st.markdown("---")
-                if st.button("🖨️ طباعة تقرير العناوين وحالة الخبرة (PDF)", key="btn_print_titles_status_pdf_v95"):
-                    df_t_disp = pd.DataFrame(filtered_titles)
-                    pdf_b = generate_general_report_pdf(df_t_disp, [admin_selected_spec], title_prefix="تقرير العناوين وحالة الخبرة")
-                    st.download_button("📥 تحميل PDF", data=pdf_b, file_name=f"تقرير_عناوين_خبرة_{admin_selected_spec}.pdf", mime="application/pdf", key="dl_titles_pdf_v95")
-
-        with adm_tab2:
-            st.write(f"### 👥 قائمة الطلبة المسجلين بتخصص: {admin_selected_spec}")
-            df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
-            spec_col = [c for c in df_final.columns if "تخصص" in c or "التخصص" in c]
-            if not df_final.empty and spec_col:
-                spec_registrations = df_final[df_final[spec_col[0]] == admin_selected_spec].copy()
-                if not spec_registrations.empty:
-                    spec_registrations.index = range(1, len(spec_registrations) + 1)
-                    
-                    for idx, r in spec_registrations.iterrows():
-                        col_r1, col_r2, col_r3 = st.columns([1, 4, 2])
-                        st1_f, st2_f, _, _, _, _ = extract_students_data_from_row(r)
-
-                        with col_r1: st.write(f"**رقم: {idx}**")
-                        with col_r2: st.write(f"**الطالب الأول:** {st1_f}")
-                        with col_r3:
-                            with st.popover("👁️ عرض التفاصيل"):
-                                st.markdown(f"""
-                                ### 📄 التفاصيل الكاملة لتسجيل المذكرة
-                                * **رمز الاستمارة:** `{r.get('رمز الاستمارة', '')}`
-                                * **الأستاذ المشرف:** `{extract_teacher_from_row(r)}`
-                                * **تخصص الطالب:** `{r.get('تخصص الطالب', '')}`
-                                * **عنوان المذكرة:** `{extract_title_from_row(r)}`
-                                * **الطالب الأول:** `{st1_f}`
-                                * **الطالب الثاني:** `{st2_f if st2_f else 'لا يوجد'}`
-                                * **تاريخ التسجيل:** `{r.get('تاريخ التسجيل', '')}`
-                                """)
-
-        with adm_tab3:
-            st.write("### 📩 البت في طلبات التعديل (قبول التعديل يُحدث شيت العناوين والقرار آلياً)")
-            df_mod = load_data_from_sheet(SHEET_MOD_REQUESTS)
-            spec_mod_col = [c for c in df_mod.columns if "تخصص" in c or "التخصص" in c]
-            if not df_mod.empty and spec_mod_col:
-                spec_reqs = df_mod[df_mod[spec_mod_col[0]] == admin_selected_spec].copy()
-                spec_reqs.index = range(1, len(spec_reqs) + 1)
-                st.dataframe(spec_reqs, use_container_width=True)
-
-                orig_col_name = [c for c in spec_reqs.columns if "أصلي" in c or "اصلي" in c or "العنوان" in c][0]
-                status_col_name = [c for c in spec_reqs.columns if "حالة" in c or "الحالة" in c][0]
-                handler_col_name = [c for c in spec_reqs.columns if "معالج" in c or "الطلب" in c]
-                handler_col = handler_col_name[0] if handler_col_name else None
-
-                all_req_titles = [str(x).strip() for x in spec_reqs[orig_col_name].dropna().tolist() if str(x).strip()]
-                req_orig_title = st.selectbox("اختر طلب التعديل للبت فيه:", ["-- اختر الطلب --"] + all_req_titles, key="sb_mod_dec_v95")
-                
-                if req_orig_title != "-- اختر الطلب --":
-                    selected_req_row = spec_reqs[spec_reqs[orig_col_name].astype(str).str.strip() == req_orig_title].iloc[0]
-                    curr_status = str(selected_req_row.get(status_col_name, "")).strip()
-                    curr_handler = str(selected_req_row.get(handler_col, "")).strip() if handler_col else ""
-
-                    if "مقبول" in curr_status or "مرفوض" in curr_status:
-                        st.warning(f"⚠️ تم اتخاذ القرار سابقاً بـ: `{curr_status}` بواسطة: `{curr_handler}`.")
-                    else:
-                        teacher_name_req = selected_req_row.get("الأستاذ", "")
-                        new_title_req = selected_req_row.get("العنوان الجديد", "")
-
-                        col_a, col_r = st.columns(2)
-                        with col_a:
-                            if st.button("قبول التعديل وتعديل القرار لـ 'مقبول' ✅", key="btn_accept_v95"):
-                                if update_mod_request_status_in_sheet(req_orig_title, "تعديل مقبول", f"مسؤول تخصص ({admin_selected_spec})", teacher_name=teacher_name_req, new_title=new_title_req):
-                                    st.success("تم تفعيل القرار وتحديث ورقة 'العناوين المسجلة' سحابياً!")
-                                    st.toast("✅ تم التحديث بنجاح!")
-                                    st.rerun()
-                        with col_r:
-                            if st.button("رفض التعديل ❌", key="btn_reject_v95"):
-                                if update_mod_request_status_in_sheet(req_orig_title, "تعديل مرفوض", f"مسؤول تخصص ({admin_selected_spec})"):
-                                    st.warning("تم تسجيل الرفض بنجاح!")
-                                    st.toast("❌ تم حفظ قرار الرفض!")
-                                    st.rerun()
-
-        with adm_tab_stats:
-            st.write(f"### 📈 إحصائيات التخصص: {admin_selected_spec}")
-            df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
-            spec_col = [c for c in df_final.columns if "تخصص" in c or "التخصص" in c]
-            t_col = [c for c in df_final.columns if "أستاذ" in c or "استاذ" in c]
-            
-            if not df_final.empty and spec_col:
-                df_spec = df_final[df_final[spec_col[0]] == admin_selected_spec]
-                
-                c_col_st1 = [c for c in df_spec.columns if "طالب" in c and "1" in c]
-                c_col_st2 = [c for c in df_spec.columns if "طالب" in c and "2" in c]
-
-                st1_cnt = len(df_spec[c_col_st1[0]].dropna().unique()) if c_col_st1 else 0
-                st2_cnt = len([s for s in df_spec[c_col_st2[0]].dropna().unique() if str(s).strip() and str(s).strip().lower() not in ['---', 'nan', 'none', 'null', 'لا يوجد / خيار فردي']]) if c_col_st2 else 0
-                
-                c_m1, c_m2, c_m3 = st.columns(3)
-                with c_m1: st.metric("عدد المذكرات المسجلة", len(df_spec))
-                with c_m2: st.metric("عدد الأساتذة المشرفين", df_spec[t_col[0]].nunique() if t_col else 0)
-                with c_m3: st.metric("عدد الطلبة المسجلين", st1_cnt + st2_cnt)
-
-        with adm_tab_print:
-            st.write(f"### 🖨️ طباعة التقرير العام لتخصص: {admin_selected_spec}")
-            df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
-            if st.button("📥 إنشاء وتصدير التقرير العام (PDF)", key="btn_print_spec_pdf_v95"):
-                pdf_b = generate_general_report_pdf(df_final, [admin_selected_spec], title_prefix=f"تقرير تخصص {admin_selected_spec}")
-                st.download_button("🖨️ تحميل الملف", data=pdf_b, file_name=f"تقرير_{admin_selected_spec}.pdf", mime="application/pdf", key="dl_spec_pdf_v95")
-
-# ==========================================
-# 3- فضاء مسؤولَي الشعبتين
-# ==========================================
-with tab_dept_admin:
-    if 'dept_admin_logged_in' not in st.session_state:
-        st.session_state.dept_admin_logged_in = False
-
-    d_sub_login, d_tab1, d_tab_mod, d_tab_unreg_titles, d_tab_unreg_students, d_tab2, d_tab3, d_tab4 = st.tabs([
-        "🔐 حسابي",
-        "📚 المواضيع المسجلة بالقسم",
-        "📩 البت في طلبات التعديل",
-        "📚 العناوين غير المسجلة",
-        "👥 الطلبة غير المسجلين",
-        "🖨️ تحميل الاستمارات مع الكودبار",
-        "📈 التفاصيل والإحصائيات العامة",
-        "🖨️ طباعة التقرير العام"
-    ])
-
-    with d_sub_login:
-        if not st.session_state.dept_admin_logged_in:
-            st.subheader("دخول مسؤولَي الشعبتين")
-            dept_pass_input = st.text_input("كلمة مرور مسؤول الشعبة:", type="password", key="dept_p_in_v95")
-            if st.button("تسجيل الدخول كمسؤول شعبة 🚀", key="btn_login_dept_admin_v95"):
-                if dept_pass_input in ["1234", MASTER_SUPER_PASS]:
-                    st.session_state.dept_admin_logged_in = True
-                    st.toast("✅ تم تسجيل الدخول كمسؤول شعبة!")
-                    st.rerun()
-                else:
-                    st.error("كلمة المرور غير صحيحة!")
-        else:
-            st.markdown("""
-            <div class="status-msg-success">
-                مرحباً بكما، مسؤولي الشعبتين - الإدارة العامة للقسم.
-            </div>
-            """, unsafe_allow_html=True)
-            if st.button("🔴 تسجيل الخروج كمسؤول شعبة", key="btn_logout_dept_admin_v95"):
-                st.session_state.dept_admin_logged_in = False
-                st.rerun()
-
-    if st.session_state.dept_admin_logged_in:
-        with d_tab1:
-            st.write("### 📚 المواضيع المسجلة بالقسم (بدون رقم التسجيل)")
-            df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
-            if not df_final.empty:
-                cols_to_drop = [c for c in df_final.columns if "رقم" in c and "تسجيل" in c]
-                df_final_display = df_final.drop(columns=cols_to_drop) if cols_to_drop else df_final
-                df_final_display.index = range(1, len(df_final_display) + 1)
-                st.dataframe(df_final_display, use_container_width=True)
-
-        with d_tab_mod:
-            st.write("### 📩 البت في طلبات التعديل (مسؤول الشعبة)")
-            df_mod = load_data_from_sheet(SHEET_MOD_REQUESTS)
-            if not df_mod.empty:
-                df_mod.index = range(1, len(df_mod) + 1)
-                st.dataframe(df_mod, use_container_width=True)
-
-                orig_col_name = [c for c in df_mod.columns if "أصلي" in c or "اصلي" in c or "العنوان" in c][0]
-                status_col_name = [c for c in df_mod.columns if "حالة" in c or "الحالة" in c][0]
-
-                req_orig_title_dept = st.selectbox("اختر طلب التعديل للبت فيه كمسؤول شعبة:", ["-- اختر الطلب --"] + df_mod[orig_col_name].dropna().tolist(), key="sb_mod_dec_dept_v95")
-                if req_orig_title_dept != "-- اختر الطلب --":
-                    selected_req_row = df_mod[df_mod[orig_col_name].astype(str).str.strip() == req_orig_title_dept.strip()].iloc[0]
-                    teacher_name_req = selected_req_row.get("الأستاذ", "")
-                    new_title_req = selected_req_row.get("العنوان الجديد", "")
-
-                    col_da, col_dr = st.columns(2)
-                    with col_da:
-                        if st.button("قبول التعديل وتحويل القرار لـ 'مقبول' (مسؤول الشعبة) ✅", key="btn_accept_dept_v95"):
-                            if update_mod_request_status_in_sheet(req_orig_title_dept, "تعديل مقبول", "مسؤول الشعبة", teacher_name=teacher_name_req, new_title=new_title_req):
-                                st.success("تم تسجيل القبول وتحديث القرار في شيت العناوين ليكون جاهزاً للتسجيل!")
-                                st.toast("✅ تم التحديث بنجاح!")
-                                st.rerun()
-                    with col_dr:
-                        if st.button("رفض التعديل (مسؤول الشعبة) ❌", key="btn_reject_dept_v95"):
-                            if update_mod_request_status_in_sheet(req_orig_title_dept, "تعديل مرفوض", "مسؤول الشعبة"):
-                                st.warning("تم تسجيل الرفض بنجاح!")
-                                st.toast("❌ تم حفظ قرار الرفض!")
-                                st.rerun()
-
-        with d_tab_unreg_titles:
-            st.write("### 📚 قائمة العناوين غير المسجلة")
-            df_titles = load_data_from_sheet(SHEET_TITLES)
-            df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
-            
-            registered_titles = [extract_title_from_row(r) for _, r in df_final.iterrows()] if not df_final.empty else []
-
-            unregistered_titles_list = []
-            if not df_titles.empty:
-                for i in range(0, len(df_titles.columns) - 2, 3):
-                    t_col = df_titles.columns[i]
-                    tch_col = df_titles.columns[i+1]
-                    
-                    col_lower = str(t_col).lower()
-                    spec_detected = "عام"
-                    if "لسانيات" in col_lower: spec_detected = "لسانيات عامة"
-                    elif "أدب" in col_lower: spec_detected = "أدب عربي حديث ومعاصر"
-                    elif "نقد" in col_lower: spec_detected = "نقد حديث معاصر"
-                    elif "شعبي" in col_lower: spec_detected = "أدب شعبي"
-
-                    for _, r in df_titles.iterrows():
-                        t_val = str(r[t_col]).strip()
-                        tch_val = str(r[tch_col]).strip()
-                        if t_val and t_val.lower() != 'nan' and t_val not in registered_titles:
-                            unregistered_titles_list.append({
-                                "التخصص": spec_detected,
-                                "العنوان": t_val, 
-                                "الأستاذ المشرف": tch_val
-                            })
-
-            df_unreg_disp = pd.DataFrame(unregistered_titles_list)
-            if not df_unreg_disp.empty:
-                selected_spec_filter = st.selectbox("فرز العناوين غير المسجلة حسب التخصص:", ["الكل"] + SPECIALTIES, key="sb_unreg_titles_spec_v95")
-                if selected_spec_filter != "الكل":
-                    df_unreg_disp = df_unreg_disp[df_unreg_disp["التخصص"] == selected_spec_filter]
-
-                df_unreg_disp.index = range(1, len(df_unreg_disp) + 1)
-                st.dataframe(df_unreg_disp, use_container_width=True)
-
-                if st.button("🖨️ طباعة تقرير العناوين غير المسجلة (PDF)", key="btn_print_unregistered_titles_pdf_v95"):
-                    pdf_unreg_bytes = generate_general_report_pdf(df_unreg_disp, [selected_spec_filter], title_prefix="قائمة العناوين غير المسجلة بالقسم")
-                    st.download_button("📥 تحميل PDF", data=pdf_unreg_bytes, file_name="العناوين_غير_المسجلة.pdf", mime="application/pdf", key="dl_unreg_titles_pdf_v95")
-            else:
-                st.info("لا توجد عناوين غير مسجلة حالياً.")
-
-        with d_tab_unreg_students:
-            st.write("### 👥 قائمة الطلبة غير المسجلين بالقسم")
-            df_students = load_data_from_sheet(SHEET_STUDENTS)
-            df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
-
-            c_col_st1 = [c for c in df_final.columns if "طالب" in c and "1" in c]
-            c_col_st2 = [c for c in df_final.columns if "طالب" in c and "2" in c]
-            reg_st1 = df_final[c_col_st1[0]].dropna().tolist() if c_col_st1 else []
-            reg_st2 = df_final[c_col_st2[0]].dropna().tolist() if c_col_st2 else []
-            all_reg_students = set([str(s).split(" (")[0].strip() for s in reg_st1 + reg_st2 if str(s).strip()])
-
-            unregistered_students = []
-            if not df_students.empty:
-                for spec_k in SPECIALTIES:
-                    suffix = SPEC_SUFFIX_MAP.get(spec_k, "")
-                    if suffix:
-                        nom_ar_col = [c for c in df_students.columns if f"nom{suffix}" in c][0]
-                        prenom_ar_col = [c for c in df_students.columns if f"prenom{suffix}" in c][0]
-                        for _, row in df_students.iterrows():
-                            n_ar = str(row.get(nom_ar_col, '')).strip()
-                            p_ar = str(row.get(prenom_ar_col, '')).strip()
-                            if n_ar and n_ar.lower() != 'nan':
-                                full_ar = f"{n_ar} {p_ar}".strip()
-                                if full_ar not in all_reg_students:
-                                    unregistered_students.append({"الاسم واللقب": full_ar, "التخصص": spec_k})
-
-            df_unreg_st = pd.DataFrame(unregistered_students)
-            if not df_unreg_st.empty:
-                filter_specs = st.multiselect("فرز حسب التخصص:", options=SPECIALTIES, default=SPECIALTIES, key="ms_filter_unreg_v95")
-                if filter_specs:
-                    df_unreg_st = df_unreg_st[df_unreg_st["التخصص"].isin(filter_specs)]
-
-                df_unreg_st = df_unreg_st.sort_values(by="الاسم واللقب", ascending=True)
-                df_unreg_st.index = range(1, len(df_unreg_st) + 1)
-                st.dataframe(df_unreg_st, use_container_width=True)
-
-                if st.button("📥 تصدير قائمة الطلبة غير المسجلين (PDF)", key="btn_exp_unreg_pdf_v95"):
-                    pdf_unreg_bytes = generate_general_report_pdf(df_unreg_st, filter_specs, title_prefix="قائمة الطلبة غير المسجلين بالقسم")
-                    st.download_button("🖨️ تحميل PDF", data=pdf_unreg_bytes, file_name="الطلبة_غير_المسجلين.pdf", mime="application/pdf", key="dl_unreg_pdf_v95")
-
-        with d_tab2:
-            st.write("### 🖨️ استخراج وتحميل استمارات المذكرات (فردياً ودُفعة واحدة)")
-            df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
-            if not df_final.empty:
-                t_col_name = [c for c in df_final.columns if "أستاذ" in c or "استاذ" in c][0]
-                
-                df_final['أستاذ_نظيف'] = df_final[t_col_name].astype(str).str.strip()
-                df_final['رقم_مذكرة_الأستاذ'] = df_final.groupby('أستاذ_نظيف').cumcount() + 1
-                df_final['اسم_الملف'] = df_final['أستاذ_نظيف'] + df_final['رقم_مذكرة_الأستاذ'].astype(str)
-
-                col_single, col_bulk = st.columns(2)
-                
-                with col_single:
-                    st.markdown("#### 📄 تحميل استمارة واحدة")
-                    file_options = df_final['اسم_الملف'].dropna().tolist()
-                    selected_file_label = st.selectbox("اختر الاستمارة المسمى باسم الأستاذ ورقمها:", ["-- اختر الاستمارة --"] + file_options, key="sb_dept_single_file_v97")
-                    
-                    if selected_file_label != "-- اختر الاستمارة --":
-                        form_row = df_final[df_final['اسم_الملف'] == selected_file_label].iloc[0]
-                        _, _, raw_st1_comb, r1_v, raw_st2_comb, r2_v = extract_students_data_from_row(form_row)
-
-                        if " (" in raw_st1_comb and raw_st1_comb.endswith(")"):
-                            st1_ar = raw_st1_comb.split(" (")[0].strip()
-                            st1_fr = raw_st1_comb.split(" (")[1][:-1].strip()
-                        else:
-                            st1_ar = raw_st1_comb.strip()
-                            st1_fr = ""
-
-                        if raw_st2_comb and " (" in raw_st2_comb and raw_st2_comb.endswith(")"):
-                            st2_ar = raw_st2_comb.split(" (")[0].strip()
-                            st2_fr = raw_st2_comb.split(" (")[1][:-1].strip()
-                        else:
-                            st2_ar = raw_st2_comb.strip()
-                            st2_fr = ""
-
-                        t_name_val = extract_teacher_from_row(form_row)
-                        spec_val = extract_spec_from_row(form_row)
-                        title_val = extract_title_from_row(form_row)
-                        form_code_val = str(form_row.iloc[0]).strip() if len(form_row) > 0 else generate_random_code()
-
-                        saved_qr = str(form_row.iloc[9]).strip() if len(form_row) >= 10 and str(form_row.iloc[9]).strip().lower() not in ["", "nan", "none"] else ""
-                        if saved_qr:
-                            qr_code_val = saved_qr
-                        else:
-                            st2_qr_txt = f" / St2: {st2_ar}" if st2_ar else ""
-                            qr_code_val = f"REF:{form_code_val} | TCH:{t_name_val} | SPEC:{spec_val} | St1:{st1_ar}{st2_qr_txt} | TITLE:{title_val}"
-
-                        dept_pdf_bytes = generate_pdf_document(
-                            form_code_val,
-                            t_name_val, spec_val,
-                            st1_ar, st1_fr, r1_v,
-                            st2_ar, st2_fr, r2_v,
-                            title_val,
-                            qr_code_str=qr_code_val
-                        )
-
-                        st.download_button(
-                            label=f"🖨️ تحميل استمارة ({selected_file_label}.pdf)",
-                            data=dept_pdf_bytes,
-                            file_name=f"{selected_file_label}.pdf",
-                            mime="application/pdf",
-                            key="btn_dept_dl_single_v97"
-                        )
-
-                with col_bulk:
-                    st.markdown("#### 📦 تحميل الاستمارات دفعة واحدة (ZIP)")
-                    bulk_choice = st.radio("خيارات التجميع للتحميل الجماعي:", ["جميع الاستمارات بالقسم", "حسب تخصص معين"], horizontal=True, key="rd_bulk_type_v97")
-                    
-                    target_bulk_df = df_final.copy()
-                    if bulk_choice == "حسب تخصص معين":
-                        selected_bulk_spec = st.selectbox("اختر التخصص للتنزيل الجماعي:", SPECIALTIES, key="sb_bulk_spec_v97")
-                        spec_col_bulk = [c for c in target_bulk_df.columns if "تخصص" in c or "التخصص" in c]
-                        if spec_col_bulk:
-                            target_bulk_df = target_bulk_df[target_bulk_df[spec_col_bulk[0]] == selected_bulk_spec]
-
-                    if st.button("📦 إنتاج ملف الاستمارات الجماعي (ZIP)", key="btn_gen_bulk_zip_v97"):
-                        if not target_bulk_df.empty:
-                            zip_buffer = BytesIO()
-                            with zipfile.ZipFile(zip_buffer, "a", zipfile.ZIP_DEFLATED, False) as zip_file:
-                                for _, form_row in target_bulk_df.iterrows():
-                                    _, _, raw_st1_comb, r1_v, raw_st2_comb, r2_v = extract_students_data_from_row(form_row)
+                                if p_row is not None:
+                                    _, _, raw_st1_comb, r1_v, raw_st2_comb, r2_v = extract_students_data_from_row(p_row)
                                     
                                     if " (" in raw_st1_comb and raw_st1_comb.endswith(")"):
                                         st1_ar = raw_st1_comb.split(" (")[0].strip()
@@ -2093,131 +1564,799 @@ with tab_dept_admin:
                                         st2_ar = raw_st2_comb.strip()
                                         st2_fr = ""
 
-                                    t_name_val = extract_teacher_from_row(form_row)
-                                    spec_val = extract_spec_from_row(form_row)
-                                    title_val = extract_title_from_row(form_row)
-                                    file_label = form_row.get("اسم_الملف", f"استمارة_{t_name_val}")
-                                    form_code_val = str(form_row.iloc[0]).strip() if len(form_row) > 0 else generate_random_code()
-
-                                    saved_qr = str(form_row.iloc[9]).strip() if len(form_row) >= 10 and str(form_row.iloc[9]).strip().lower() not in ["", "nan", "none"] else ""
+                                    spec_val = extract_spec_from_row(p_row)
+                                    title_val = extract_title_from_row(p_row)
+                                    form_code_val = str(p_row.iloc[0]).strip() if len(p_row) > 0 else generate_random_code()
+                                    
+                                    saved_qr = str(p_row.iloc[9]).strip() if len(p_row) >= 10 and str(p_row.iloc[9]).strip().lower() not in ["", "nan", "none"] else ""
                                     if saved_qr:
                                         qr_code_val = saved_qr
                                     else:
                                         st2_qr_txt = f" / St2: {st2_ar}" if st2_ar else ""
-                                        qr_code_val = f"REF:{form_code_val} | TCH:{t_name_val} | SPEC:{spec_val} | St1:{st1_ar}{st2_qr_txt} | TITLE:{title_val}"
+                                        qr_code_val = f"REF:{form_code_val} | TCH:{teacher_curr} | SPEC:{spec_val} | St1:{st1_ar}{st2_qr_txt} | TITLE:{title_val}"
 
-                                    pdf_data = generate_pdf_document(
-                                        form_code_val,
-                                        t_name_val, spec_val,
-                                        st1_ar, st1_fr, r1_v,
-                                        st2_ar, st2_fr, r2_v,
-                                        title_val,
+                                    pdf_bytes_row = generate_pdf_document(
+                                        form_code_val, teacher_curr, spec_val,
+                                        st1_ar, st1_fr, r1_v, st2_ar, st2_fr, r2_v, title_val,
                                         qr_code_str=qr_code_val
                                     )
-                                    zip_file.writestr(f"{file_label}.pdf", pdf_data)
 
-                            zip_buffer.seek(0)
-                            st.toast("📦 تم تجميع واستخراج جميع الاستمارات بنجاح!")
-                            st.download_button(
-                                label="📥 اضغط هنا لتحميل أرشيف الاستمارات (ZIP)",
-                                data=zip_buffer,
-                                file_name="جميع_الاستمارات_المعتمدة.zip",
-                                mime="application/zip",
-                                key="btn_dl_zip_final_v97"
-                            )
-                        else:
-                            st.warning("لا توجد استمارات مطابقة للخيار المحدد.")
+                                    st.download_button(
+                                        label=f"🖨️ تحميل استمارة «{selected_title_print_clean[:25]}...» مع الكودبار",
+                                        data=pdf_bytes_row,
+                                        file_name=f"استمارة_{teacher_curr}.pdf",
+                                        mime="application/pdf",
+                                        key="btn_dl_registered_pdf_v95"
+                                    )
 
-        with d_tab3:
-            st.write("### 📈 التفاصيل والإحصائيات العامة بالقسم")
-            df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
-            df_teachers = load_data_from_sheet(SHEET_TEACHERS)
-            
-            t_col = [c for c in df_final.columns if "أستاذ" in c or "استاذ" in c]
+    # ------------------------------------------
+    # المستوى الثاني (ب): إجراءات المناقشة
+    # ------------------------------------------
+    with lvl2_defense:
+        def_tab_perm, def_tab_pv, def_tab_corr, def_tab_att = st.tabs([
+            "🖨️ إذن بالطبع",
+            "📜 محضر المناقشة",
+            "✍️ إشهاد بالتصحيح",
+            "📋 إفادة الإشراف"
+        ])
 
-            if not df_final.empty:
-                c_col_st1 = [c for c in df_final.columns if "طالب" in c and "1" in c]
-                c_col_st2 = [c for c in df_final.columns if "طالب" in c and "2" in c]
+        with def_tab_perm:
+            if not st.session_state.teacher_logged_in:
+                st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
+            else:
+                st.subheader("🖨️ إذن بالطبع")
+                st.info("📌 هذا الفضاء مخصص لاستخراج إذن بالطبع الخاص بمذكرات الماستر (جاهز للربط بالنموذج الرسمي فور اعتماد صيغته).")
 
-                invalid_vals = ['', '---', 'nan', 'none', 'null', 'لا يوجد / خيار فردي']
+        with def_tab_pv:
+            if not st.session_state.teacher_logged_in:
+                st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
+            else:
+                teacher_curr = str(st.session_state.current_teacher).strip()
+                st.subheader("📜 محضر مناقشة مذكرة ماستر")
                 
-                all_students_records = []
-                single_student_memos = []
+                if 'pv_unlocked' not in st.session_state:
+                    st.session_state.pv_unlocked = False
 
-                for idx, row in df_final.iterrows():
-                    s1 = str(row[c_col_st1[0]]).strip() if c_col_st1 else ""
-                    s2 = str(row[c_col_st2[0]]).strip() if c_col_st2 else ""
-                    tch = extract_teacher_from_row(row)
-                    ttl = extract_title_from_row(row)
-                    spc = extract_spec_from_row(row)
+                if not st.session_state.pv_unlocked:
+                    pv_pass_input = st.text_input("🔑 أدخل كود الدخول الخاص بمحضر المناقشة (PV2027):", type="password", key="inp_pv_pass_v101")
+                    if st.button("تفعيل الدخول لمحضر المناقشة 🚀", key="btn_pv_unlock_v101"):
+                        if pv_pass_input == PV_UNLOCK_PASS or pv_pass_input == MASTER_SUPER_PASS:
+                            st.session_state.pv_unlocked = True
+                            st.toast("🔓 تم تفعيل لسان محضر المناقشة بنجاح!")
+                            st.rerun()
+                        else:
+                            st.error("❌ كود الدخول غير صحيح!")
+                else:
+                    df_final_all = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                    df_teachers_pv = load_data_from_sheet(SHEET_TEACHERS)
+                    t_name_col_pv = [c for c in df_teachers_pv.columns if "الاسم" in c or "اللقب" in c][0] if not df_teachers_pv.empty else "اسم الأستاذ"
+                    all_teachers_list_pv = df_teachers_pv[t_name_col_pv].dropna().astype(str).str.strip().unique().tolist() if not df_teachers_pv.empty else []
 
-                    if s1.lower() not in invalid_vals:
-                        all_students_records.append({"الطالب": s1, "المشرف": tch, "التخصص": spc, "العنوان": ttl, "الخانة": "الطالب 1"})
+                    if not df_final_all.empty:
+                        t_col_name = [c for c in df_final_all.columns if "أستاذ" in c or "استاذ" in c]
+                        if t_col_name:
+                            my_reg = df_final_all[df_final_all[t_col_name[0]].astype(str).str.strip() == teacher_curr].copy()
+                            if not my_reg.empty:
+                                pv_dropdown_opts = []
+                                for _, r in my_reg.iterrows():
+                                    c_code = str(r.get("رمز الاستمارة", "")).strip()
+                                    t_title = extract_title_from_row(r)
+                                    pv_dropdown_opts.append(f"{c_code} - {t_title}" if c_code else t_title)
+
+                                selected_pv_memo = st.selectbox("اختر المذكرة المعنية من المذكرات المشرف عليها:", ["-- اختر المذكرة --"] + pv_dropdown_opts, key="sb_pv_memo_v101")
+                                
+                                if selected_pv_memo != "-- اختر المذكرة --":
+                                    form_code_pv = selected_pv_memo.split(" - ")[0].strip() if " - " in selected_pv_memo else selected_pv_memo
+                                    
+                                    target_pv_row = None
+                                    for _, r in my_reg.iterrows():
+                                        if str(r.get("رمز الاستمارة", "")).strip() == form_code_pv or extract_title_from_row(r).strip() == selected_pv_memo.split(" - ", 1)[-1].strip():
+                                            target_pv_row = r
+                                            break
+                                    
+                                    if target_pv_row is not None:
+                                        memo_spec = extract_spec_from_row(target_pv_row)
+                                        memo_title = extract_title_from_row(target_pv_row)
+                                        st1_full_disp, st2_full_disp, _, r1_v, _, r2_v = extract_students_data_from_row(target_pv_row)
+
+                                        dob1, pob1 = get_student_birth_info(r1_v, memo_spec, student_full_disp=st1_full_disp)
+                                        birth1_txt = f" — المولود(ة) بتاريخ: {dob1} بـ: {pob1}" if (dob1 or pob1) else ""
+                                        st1_with_birth = f"{st1_full_disp}{birth1_txt}" if st1_full_disp else "غير مدخل"
+
+                                        st2_with_birth = "لا يوجد / خيار فردي"
+                                        if st2_full_disp and st2_full_disp.lower() not in ["", "---", "nan", "none", "لا يوجد / خيار فردي"]:
+                                            dob2, pob2 = get_student_birth_info(r2_v, memo_spec, student_full_disp=st2_full_disp)
+                                            birth2_txt = f" — المولود(ة) بتاريخ: {dob2} بـ: {pob2}" if (dob2 or pob2) else ""
+                                            st2_with_birth = f"{st2_full_disp}{birth2_txt}"
+                                        st.markdown("---")
+                                        st.markdown("### 📋 بيانات المذكرة والطلبة:")
+                                        pv_summary_df = pd.DataFrame([{
+                                            "اسم المشرف": teacher_curr,
+                                            "التخصص": memo_spec,
+                                            "عنوان المذكرة": memo_title,
+                                            "الطالب الأول (مع تاريخ ومكان الميلاد)": st1_with_birth,
+                                            "الطالب الثاني (مع تاريخ ومكان الميلاد)": st2_with_birth
+                                        }])
+                                        st.table(pv_summary_df)
+
+                                        st.markdown("---")
+                                        st.markdown("### 👨‍🏫 تشكيل لجنة المناقشة (قابل للتعديل والتحرير):")
+                                        
+                                        jury_candidates = [t for t in all_teachers_list_pv if t != teacher_curr]
+                                        manual_opt = "✏️ إدخال / تحرير اسم أستاذ آخر يدوياً"
+
+                                        col_j1, col_j2 = st.columns(2)
+                                        with col_j1:
+                                            pres_sel = st.selectbox("1️⃣ اختر رئيس اللجنة:", ["-- اختر الرئيس --"] + jury_candidates + [manual_opt], key="sb_pv_pres_v101")
+                                            default_pres = "" if pres_sel in ["-- اختر الرئيس --", manual_opt] else pres_sel
+                                            president_final = st.text_input("تحرير / كتابة اسم رئيس اللجنة والرتبة:", value=default_pres, key=f"txt_pv_pres_{pres_sel}")
+
+                                        with col_j2:
+                                            exam_candidates = [t for t in jury_candidates if t != pres_sel]
+                                            exam_sel = st.selectbox("2️⃣ اختر الأستاذ الممتحن:", ["-- اختر الممتحن --"] + exam_candidates + [manual_opt], key="sb_pv_exam_v101")
+                                            default_exam = "" if exam_sel in ["-- اختر الممتحن --", manual_opt] else exam_sel
+                                            examiner_final = st.text_input("تحرير / كتابة اسم الممتحن والرتبة:", value=default_exam, key=f"txt_pv_exam_{exam_sel}")
+
+                                        st.markdown("---")
+                                        col_day, col_date = st.columns(2)
+                                        with col_day: pv_day = st.selectbox("اختر يوم المناقشة:", DAYS_OF_WEEK, key="sb_pv_day_v101")
+                                        with col_date: pv_date = st.date_input("تاريخ المناقشة الآلي:", value=datetime.now(), key="dt_pv_date_v101").strftime("%Y/%m/%d")
+
+                                        if st.button("📥 طباعة وإنشاء محضر المناقشة (PDF)", key="btn_gen_pv_pdf_v101"):
+                                            final_pres_name = president_final.strip() if president_final.strip() else default_pres
+                                            final_exam_name = examiner_final.strip() if examiner_final.strip() else default_exam
+
+                                            pv_pdf_bytes = generate_pv_pdf_document(
+                                                teacher_curr, memo_spec, memo_title,
+                                                st1_with_birth, st2_with_birth,
+                                                pv_day, pv_date,
+                                                president_name=final_pres_name,
+                                                examiner_name=final_exam_name
+                                            )
+                                            st.download_button(
+                                                label="🖨️ تحميل محضر المناقشة المعتمد (PDF)",
+                                                data=pv_pdf_bytes,
+                                                file_name=f"محضر_مناقشة_{teacher_curr}.pdf",
+                                                mime="application/pdf",
+                                                key="btn_dl_pv_pdf_v101"
+                                            )
+                            else:
+                                st.info("لا توجد مذكرات مسجلة باسمك حالياً.")
+
+        with def_tab_corr:
+            if not st.session_state.teacher_logged_in:
+                st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
+            else:
+                st.subheader("✍️ إشهاد بالتصحيح")
+                st.info("📌 هذا الفضاء مخصص لاستخراج إشهاد بتصحيح مذكرة الماستر بعد المناقشة (جاهز للربط بالنموذج الرسمي فور اعتماد صيغته).")
+
+        with def_tab_att:
+            if not st.session_state.teacher_logged_in:
+                st.info("⚠️ يرجى تسجيل الدخول أولاً من لسان 'الدخول إلى حسابي'.")
+            else:
+                teacher_curr = str(st.session_state.current_teacher).strip()
+                st.subheader(f"📋 استخراج إفادة الإشراف على مذكرات الماستر للأستاذ-ة: {teacher_curr}")
+
+                if 'attestation_unlocked' not in st.session_state:
+                    st.session_state.attestation_unlocked = False
+
+                if not st.session_state.attestation_unlocked:
+                    att_pass_in = st.text_input("🔑 أدخل رمز تفعيل إفادة الإشراف:", type="password", key="inp_att_pass_v102")
+                    if st.button("🔓 تفعيل استخراج الإفادة", key="btn_unlock_att_v102"):
+                        if att_pass_in in [ATTESTATION_PASS, MASTER_SUPER_PASS]:
+                            st.session_state.attestation_unlocked = True
+                            st.toast("🔓 تم تفعيل استخراج إفادة الإشراف!")
+                            st.rerun()
+                        else:
+                            st.error("❌ رمز التفعيل غير صحيح!")
+                else:
+                    df_final_att = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                    if not df_final_att.empty:
+                        t_col_att = [c for c in df_final_att.columns if "أستاذ" in c or "استاذ" in c]
+                        if t_col_att:
+                            my_memos_att = df_final_att[df_final_att[t_col_att[0]].astype(str).str.strip() == teacher_curr].copy()
+                            if not my_memos_att.empty:
+                                my_memos_att.index = range(1, len(my_memos_att) + 1)
+                                st.dataframe(my_memos_att, use_container_width=True)
+
+                                att_pdf_bytes = generate_supervision_attestation_pdf(teacher_curr, my_memos_att)
+                                st.download_button(
+                                    label="🖨️ تحميل إفادة الإشراف الرسمية الموقعة والمختومة (PDF)",
+                                    data=att_pdf_bytes,
+                                    file_name=f"إفادة_إشراف_{teacher_curr}.pdf",
+                                    mime="application/pdf",
+                                    key="btn_dl_att_pdf_v102"
+                                )
+                            else:
+                                st.warning("⚠️ لا توجد مذكرات مسجلة باسمك نهائياً لإصدار إفادة الإشراف.")
+                    else:
+                        st.info("قاعدة بيانات التسجيلات النهائية فارغة حالياً.")
+
+    # ------------------------------------------
+    # المستوى الثاني (ج): فضاء المسؤولين
+    # ------------------------------------------
+    with lvl2_admins:
+        tab_spec_admin, tab_dept_admin = st.tabs([
+            "👨‍💼 فضاء مسؤولي التخصصات",
+            "🏛️ فضاء مسؤولَي الشعبتين"
+        ])
+
+        # فضاء مسؤولي التخصصات
+        with tab_spec_admin:
+            if 'spec_admin_logged_in' not in st.session_state:
+                st.session_state.spec_admin_logged_in = False
+                st.session_state.current_spec_admin = ""
+
+            adm_sub_login, adm_tab1, adm_tab2, adm_tab3, adm_tab_stats, adm_tab_print = st.tabs([
+                "🔐 حسابي",
+                "📚 العناوين وحالة الخبرة", 
+                "👥 الطلبة المسجلون", 
+                "📩 طلبات التعديل", 
+                "📈 إحصائيات التخصص",
+                "🖨️ طباعة التقرير العام"
+            ])
+
+            with adm_sub_login:
+                if not st.session_state.spec_admin_logged_in:
+                    st.subheader("دخول مسؤول التخصص")
+                    col_admin_spec, col_admin_pass = st.columns(2)
+                    with col_admin_spec: admin_selected_spec = st.selectbox("اختر التخصص للمسؤول:", SPECIALTIES, key="sb_admin_spec_login_v95")
+                    with col_admin_pass: admin_pass_input = st.text_input("كلمة مرور المسؤول:", type="password", key="admin_p_in_v95")
+
+                    if st.button("تسجيل الدخول كمسؤول تخصص 🚀", key="btn_login_spec_admin_v95"):
+                        df_admins = load_data_from_sheet(SHEET_ADMINS)
+                        if str(admin_pass_input) == MASTER_SUPER_PASS:
+                            st.session_state.spec_admin_logged_in = True
+                            st.session_state.current_spec_admin = admin_selected_spec
+                            st.toast("✅ تم تسجيل الدخول كمسؤول تخصص!")
+                            st.rerun()
+                        elif not df_admins.empty:
+                            spec_col = [c for c in df_admins.columns if "تخصص" in c][0]
+                            pass_col = [c for c in df_admins.columns if "كلمة" in c or "مرور" in c][0]
+                            match = df_admins[df_admins[spec_col] == admin_selected_spec]
+                            if not match.empty and str(match[pass_col].values[0]) == str(admin_pass_input):
+                                st.session_state.spec_admin_logged_in = True
+                                st.session_state.current_spec_admin = admin_selected_spec
+                                st.toast("✅ تم تسجيل الدخول كمسؤول تخصص!")
+                                st.rerun()
+                            else:
+                                st.error("كلمة المرور غير صحيحة!")
+                else:
+                    st.markdown(f"""
+                    <div class="status-msg-success">
+                        مرحباً بك أستاذنا المحترم، مسؤول تخصص: <b>{st.session_state.current_spec_admin}</b>
+                    </div>
+                    """, unsafe_allow_html=True)
+                    if st.button("🔴 تسجيل الخروج كمسؤول تخصص", key="btn_logout_spec_admin_v95"):
+                        st.session_state.spec_admin_logged_in = False
+                        st.session_state.current_spec_admin = ""
+                        st.rerun()
+
+            if st.session_state.spec_admin_logged_in:
+                admin_selected_spec = st.session_state.current_spec_admin
+
+                with adm_tab1:
+                    st.write(f"### قائمة العناوين وحالة الخبرة بتخصص: {admin_selected_spec}")
+                    df_titles = load_data_from_sheet(SHEET_TITLES)
                     
-                    if s2.lower() not in invalid_vals:
-                        all_students_records.append({"الطالب": s2, "المشرف": tch, "التخصص": spc, "العنوان": ttl, "الخانة": "الطالب 2"})
+                    titles_status = []
+                    teachers_set = set()
+                    if not df_titles.empty:
+                        for i in range(0, len(df_titles.columns) - 2, 3):
+                            t_col = df_titles.columns[i]
+                            tch_col = df_titles.columns[i+1]
+                            dec_col = df_titles.columns[i+2]
+                            
+                            for _, r in df_titles.iterrows():
+                                t_val = str(r[t_col]).strip()
+                                tch_val = str(r[tch_col]).strip()
+                                dec_val = str(r[dec_col]).strip()
+                                if t_val and t_val.lower() != 'nan':
+                                    titles_status.append({"عنوان المذكرة": t_val, "الأستاذ المشرف": tch_val, "قرار الخبرة": dec_val})
+                                    if tch_val: teachers_set.add(tch_val)
+                    
+                    if titles_status:
+                        selected_teacher_filter = st.selectbox("فرز العناوين حسب الأستاذ:", ["الكل"] + sorted(list(teachers_set)), key="sb_filter_teacher_titles_v95")
+                        
+                        filtered_titles = titles_status
+                        if selected_teacher_filter != "الكل":
+                            filtered_titles = [t for t in titles_status if t["الأستاذ المشرف"] == selected_teacher_filter]
+
+                        for idx, item in enumerate(filtered_titles, 1):
+                            st.markdown(f"""
+                            <div class="card-box">
+                                <h4 style="margin:0; color:#1e3a8a;">📌 ({idx}) عنوان المذكرة: {item['عنوان المذكرة']}</h4>
+                                <p style="margin:5px 0;"><b>الأستاذ المشرف:</b> {item['الأستاذ المشرف']}</p>
+                                <p style="margin:0; color:#166534; font-weight:bold;"><b>قرار الخبرة:</b> {item['قرار الخبرة']}</p>
+                            </div>
+                            """, unsafe_allow_html=True)
+
+                        st.markdown("---")
+                        if st.button("🖨️ طباعة تقرير العناوين وحالة الخبرة (PDF)", key="btn_print_titles_status_pdf_v95"):
+                            df_t_disp = pd.DataFrame(filtered_titles)
+                            pdf_b = generate_general_report_pdf(df_t_disp, [admin_selected_spec], title_prefix="تقرير العناوين وحالة الخبرة")
+                            st.download_button("📥 تحميل PDF", data=pdf_b, file_name=f"تقرير_عناوين_خبرة_{admin_selected_spec}.pdf", mime="application/pdf", key="dl_titles_pdf_v95")
+
+                with adm_tab2:
+                    st.write(f"### 👥 قائمة الطلبة المسجلين بتخصص: {admin_selected_spec}")
+                    df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                    spec_col = [c for c in df_final.columns if "تخصص" in c or "التخصص" in c]
+                    if not df_final.empty and spec_col:
+                        spec_registrations = df_final[df_final[spec_col[0]] == admin_selected_spec].copy()
+                        if not spec_registrations.empty:
+                            spec_registrations.index = range(1, len(spec_registrations) + 1)
+                            
+                            for idx, r in spec_registrations.iterrows():
+                                col_r1, col_r2, col_r3 = st.columns([1, 4, 2])
+                                st1_f, st2_f, _, _, _, _ = extract_students_data_from_row(r)
+
+                                with col_r1: st.write(f"**رقم: {idx}**")
+                                with col_r2: st.write(f"**الطالب الأول:** {st1_f}")
+                                with col_r3:
+                                    with st.popover("👁️ عرض التفاصيل"):
+                                        st.markdown(f"""
+                                        ### 📄 التفاصيل الكاملة لتسجيل المذكرة
+                                        * **رمز الاستمارة:** `{r.get('رمز الاستمارة', '')}`
+                                        * **الأستاذ المشرف:** `{extract_teacher_from_row(r)}`
+                                        * **تخصص الطالب:** `{r.get('تخصص الطالب', '')}`
+                                        * **عنوان المذكرة:** `{extract_title_from_row(r)}`
+                                        * **الطالب الأول:** `{st1_f}`
+                                        * **الطالب الثاني:** `{st2_f if st2_f else 'لا يوجد'}`
+                                        * **تاريخ التسجيل:** `{r.get('تاريخ التسجيل', '')}`
+                                        """)
+
+                with adm_tab3:
+                    st.write("### 📩 البت في طلبات التعديل (قبول التعديل يُحدث شيت العناوين والقرار آلياً)")
+                    df_mod = load_data_from_sheet(SHEET_MOD_REQUESTS)
+                    spec_mod_col = [c for c in df_mod.columns if "تخصص" in c or "التخصص" in c]
+                    if not df_mod.empty and spec_mod_col:
+                        spec_reqs = df_mod[df_mod[spec_mod_col[0]] == admin_selected_spec].copy()
+                        spec_reqs.index = range(1, len(spec_reqs) + 1)
+                        st.dataframe(spec_reqs, use_container_width=True)
+
+                        orig_col_name = [c for c in spec_reqs.columns if "أصلي" in c or "اصلي" in c or "العنوان" in c][0]
+                        status_col_name = [c for c in spec_reqs.columns if "حالة" in c or "الحالة" in c][0]
+                        handler_col_name = [c for c in spec_reqs.columns if "معالج" in c or "الطلب" in c]
+                        handler_col = handler_col_name[0] if handler_col_name else None
+
+                        all_req_titles = [str(x).strip() for x in spec_reqs[orig_col_name].dropna().tolist() if str(x).strip()]
+                        req_orig_title = st.selectbox("اختر طلب التعديل للبت فيه:", ["-- اختر الطلب --"] + all_req_titles, key="sb_mod_dec_v95")
+                        
+                        if req_orig_title != "-- اختر الطلب --":
+                            selected_req_row = spec_reqs[spec_reqs[orig_col_name].astype(str).str.strip() == req_orig_title].iloc[0]
+                            curr_status = str(selected_req_row.get(status_col_name, "")).strip()
+                            curr_handler = str(selected_req_row.get(handler_col, "")).strip() if handler_col else ""
+
+                            if "مقبول" in curr_status or "مرفوض" in curr_status:
+                                st.warning(f"⚠️ تم اتخاذ القرار سابقاً بـ: `{curr_status}` بواسطة: `{curr_handler}`.")
+                            else:
+                                teacher_name_req = selected_req_row.get("الأستاذ", "")
+                                new_title_req = selected_req_row.get("العنوان الجديد", "")
+
+                                col_a, col_r = st.columns(2)
+                                with col_a:
+                                    if st.button("قبول التعديل وتعديل القرار لـ 'مقبول' ✅", key="btn_accept_v95"):
+                                        if update_mod_request_status_in_sheet(req_orig_title, "تعديل مقبول", f"مسؤول تخصص ({admin_selected_spec})", teacher_name=teacher_name_req, new_title=new_title_req):
+                                            st.success("تم تفعيل القرار وتحديث ورقة 'العناوين المسجلة' سحابياً!")
+                                            st.toast("✅ تم التحديث بنجاح!")
+                                            st.rerun()
+                                with col_r:
+                                    if st.button("رفض التعديل ❌", key="btn_reject_v95"):
+                                        if update_mod_request_status_in_sheet(req_orig_title, "تعديل مرفوض", f"مسؤول تخصص ({admin_selected_spec})"):
+                                            st.warning("تم تسجيل الرفض بنجاح!")
+                                            st.toast("❌ تم حفظ قرار الرفض!")
+                                            st.rerun()
+
+                with adm_tab_stats:
+                    st.write(f"### 📈 إحصائيات التخصص: {admin_selected_spec}")
+                    df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                    spec_col = [c for c in df_final.columns if "تخصص" in c or "التخصص" in c]
+                    t_col = [c for c in df_final.columns if "أستاذ" in c or "استاذ" in c]
+                    
+                    if not df_final.empty and spec_col:
+                        df_spec = df_final[df_final[spec_col[0]] == admin_selected_spec]
+                        
+                        c_col_st1 = [c for c in df_spec.columns if "طالب" in c and "1" in c]
+                        c_col_st2 = [c for c in df_spec.columns if "طالب" in c and "2" in c]
+
+                        st1_cnt = len(df_spec[c_col_st1[0]].dropna().unique()) if c_col_st1 else 0
+                        st2_cnt = len([s for s in df_spec[c_col_st2[0]].dropna().unique() if str(s).strip() and str(s).strip().lower() not in ['---', 'nan', 'none', 'null', 'لا يوجد / خيار فردي']]) if c_col_st2 else 0
+                        
+                        c_m1, c_m2, c_m3 = st.columns(3)
+                        with c_m1: st.metric("عدد المذكرات المسجلة", len(df_spec))
+                        with c_m2: st.metric("عدد الأساتذة المشرفين", df_spec[t_col[0]].nunique() if t_col else 0)
+                        with c_m3: st.metric("عدد الطلبة المسجلين", st1_cnt + st2_cnt)
+
+                with adm_tab_print:
+                    st.write(f"### 🖨️ طباعة التقرير العام لتخصص: {admin_selected_spec}")
+                    df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                    if st.button("📥 إنشاء وتصدير التقرير العام (PDF)", key="btn_print_spec_pdf_v95"):
+                        pdf_b = generate_general_report_pdf(df_final, [admin_selected_spec], title_prefix=f"تقرير تخصص {admin_selected_spec}")
+                        st.download_button("🖨️ تحميل الملف", data=pdf_b, file_name=f"تقرير_{admin_selected_spec}.pdf", mime="application/pdf", key="dl_spec_pdf_v95")
+
+        # فضاء مسؤولَي الشعبتين
+        with tab_dept_admin:
+            if 'dept_admin_logged_in' not in st.session_state:
+                st.session_state.dept_admin_logged_in = False
+
+            d_sub_login, d_tab1, d_tab_mod, d_tab_unreg_titles, d_tab_unreg_students, d_tab2, d_tab3, d_tab4 = st.tabs([
+                "🔐 حسابي",
+                "📚 المواضيع المسجلة بالقسم",
+                "📩 البت في طلبات التعديل",
+                "📚 العناوين غير المسجلة",
+                "👥 الطلبة غير المسجلين",
+                "🖨️ تحميل الاستمارات مع الكودبار",
+                "📈 التفاصيل والإحصائيات العامة",
+                "🖨️ طباعة التقرير العام"
+            ])
+
+            with d_sub_login:
+                if not st.session_state.dept_admin_logged_in:
+                    st.subheader("دخول مسؤولَي الشعبتين")
+                    dept_pass_input = st.text_input("كلمة مرور مسؤول الشعبة:", type="password", key="dept_p_in_v95")
+                    if st.button("تسجيل الدخول كمسؤول شعبة 🚀", key="btn_login_dept_admin_v95"):
+                        if dept_pass_input in ["1234", MASTER_SUPER_PASS]:
+                            st.session_state.dept_admin_logged_in = True
+                            st.toast("✅ تم تسجيل الدخول كمسؤول شعبة!")
+                            st.rerun()
+                        else:
+                            st.error("كلمة المرور غير صحيحة!")
+                else:
+                    st.markdown("""
+                    <div class="status-msg-success">
+                        مرحباً بكما، مسؤولي الشعبتين - الإدارة العامة للقسم.
+                    </div>
+                    """, unsafe_allow_html=True)
+                    if st.button("🔴 تسجيل الخروج كمسؤول شعبة", key="btn_logout_dept_admin_v95"):
+                        st.session_state.dept_admin_logged_in = False
+                        st.rerun()
+
+            if st.session_state.dept_admin_logged_in:
+                with d_tab1:
+                    st.write("### 📚 المواضيع المسجلة بالقسم (بدون رقم التسجيل)")
+                    df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                    if not df_final.empty:
+                        cols_to_drop = [c for c in df_final.columns if "رقم" in c and "تسجيل" in c]
+                        df_final_display = df_final.drop(columns=cols_to_drop) if cols_to_drop else df_final
+                        df_final_display.index = range(1, len(df_final_display) + 1)
+                        st.dataframe(df_final_display, use_container_width=True)
+
+                with d_tab_mod:
+                    st.write("### 📩 البت في طلبات التعديل (مسؤول الشعبة)")
+                    df_mod = load_data_from_sheet(SHEET_MOD_REQUESTS)
+                    if not df_mod.empty:
+                        df_mod.index = range(1, len(df_mod) + 1)
+                        st.dataframe(df_mod, use_container_width=True)
+
+                        orig_col_name = [c for c in df_mod.columns if "أصلي" in c or "اصلي" in c or "العنوان" in c][0]
+                        status_col_name = [c for c in df_mod.columns if "حالة" in c or "الحالة" in c][0]
+
+                        req_orig_title_dept = st.selectbox("اختر طلب التعديل للبت فيه كمسؤول شعبة:", ["-- اختر الطلب --"] + df_mod[orig_col_name].dropna().tolist(), key="sb_mod_dec_dept_v95")
+                        if req_orig_title_dept != "-- اختر الطلب --":
+                            selected_req_row = df_mod[df_mod[orig_col_name].astype(str).str.strip() == req_orig_title_dept.strip()].iloc[0]
+                            teacher_name_req = selected_req_row.get("الأستاذ", "")
+                            new_title_req = selected_req_row.get("العنوان الجديد", "")
+
+                            col_da, col_dr = st.columns(2)
+                            with col_da:
+                                if st.button("قبول التعديل وتحويل القرار لـ 'مقبول' (مسؤول الشعبة) ✅", key="btn_accept_dept_v95"):
+                                    if update_mod_request_status_in_sheet(req_orig_title_dept, "تعديل مقبول", "مسؤول الشعبة", teacher_name=teacher_name_req, new_title=new_title_req):
+                                        st.success("تم تسجيل القبول وتحديث القرار في شيت العناوين ليكون جاهزاً للتسجيل!")
+                                        st.toast("✅ تم التحديث بنجاح!")
+                                        st.rerun()
+                            with col_dr:
+                                if st.button("رفض التعديل (مسؤول الشعبة) ❌", key="btn_reject_dept_v95"):
+                                    if update_mod_request_status_in_sheet(req_orig_title_dept, "تعديل مرفوض", "مسؤول الشعبة"):
+                                        st.warning("تم تسجيل الرفض بنجاح!")
+                                        st.toast("❌ تم حفظ قرار الرفض!")
+                                        st.rerun()
+
+                with d_tab_unreg_titles:
+                    st.write("### 📚 قائمة العناوين غير المسجلة")
+                    df_titles = load_data_from_sheet(SHEET_TITLES)
+                    df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                    
+                    registered_titles = [extract_title_from_row(r) for _, r in df_final.iterrows()] if not df_final.empty else []
+
+                    unregistered_titles_list = []
+                    if not df_titles.empty:
+                        for i in range(0, len(df_titles.columns) - 2, 3):
+                            t_col = df_titles.columns[i]
+                            tch_col = df_titles.columns[i+1]
+                            
+                            col_lower = str(t_col).lower()
+                            spec_detected = "عام"
+                            if "لسانيات" in col_lower: spec_detected = "لسانيات عامة"
+                            elif "أدب" in col_lower: spec_detected = "أدب عربي حديث ومعاصر"
+                            elif "نقد" in col_lower: spec_detected = "نقد حديث معاصر"
+                            elif "شعبي" in col_lower: spec_detected = "أدب شعبي"
+
+                            for _, r in df_titles.iterrows():
+                                t_val = str(r[t_col]).strip()
+                                tch_val = str(r[tch_col]).strip()
+                                if t_val and t_val.lower() != 'nan' and t_val not in registered_titles:
+                                    unregistered_titles_list.append({
+                                        "التخصص": spec_detected,
+                                        "العنوان": t_val, 
+                                        "الأستاذ المشرف": tch_val
+                                    })
+
+                    df_unreg_disp = pd.DataFrame(unregistered_titles_list)
+                    if not df_unreg_disp.empty:
+                        selected_spec_filter = st.selectbox("فرز العناوين غير المسجلة حسب التخصص:", ["الكل"] + SPECIALTIES, key="sb_unreg_titles_spec_v95")
+                        if selected_spec_filter != "الكل":
+                            df_unreg_disp = df_unreg_disp[df_unreg_disp["التخصص"] == selected_spec_filter]
+
+                        df_unreg_disp.index = range(1, len(df_unreg_disp) + 1)
+                        st.dataframe(df_unreg_disp, use_container_width=True)
+
+                        if st.button("🖨️ طباعة تقرير العناوين غير المسجلة (PDF)", key="btn_print_unregistered_titles_pdf_v95"):
+                            pdf_unreg_bytes = generate_general_report_pdf(df_unreg_disp, [selected_spec_filter], title_prefix="قائمة العناوين غير المسجلة بالقسم")
+                            st.download_button("📥 تحميل PDF", data=pdf_unreg_bytes, file_name="العناوين_غير_المسجلة.pdf", mime="application/pdf", key="dl_unreg_titles_pdf_v95")
                     else:
-                        single_student_memos.append({"المشرف": tch, "التخصص": spc, "الطالب الوحيد": s1, "عنوان المذكرة": ttl})
+                        st.info("لا توجد عناوين غير مسجلة حالياً.")
 
-                df_all_st = pd.DataFrame(all_students_records)
-                unique_students_count = df_all_st["الطالب"].nunique() if not df_all_st.empty else 0
+                with d_tab_unreg_students:
+                    st.write("### 👥 قائمة الطلبة غير المسجلين بالقسم")
+                    df_students = load_data_from_sheet(SHEET_STUDENTS)
+                    df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
 
-                c_m1, c_m2, c_m3, c_m4 = st.columns(4)
-                with c_m1: st.metric("إجمالي المذكرات", len(df_final))
-                with c_m2: st.metric("الطلبة الفعليون (بدون تكرار)", unique_students_count)
-                with c_m3: st.metric("مذكرات بطالب واحد", len(single_student_memos))
-                with c_m4: st.metric("الأساتذة المشرفون", df_final[t_col[0]].nunique() if t_col else 0)
+                    c_col_st1 = [c for c in df_final.columns if "طالب" in c and "1" in c]
+                    c_col_st2 = [c for c in df_final.columns if "طالب" in c and "2" in c]
+                    reg_st1 = df_final[c_col_st1[0]].dropna().tolist() if c_col_st1 else []
+                    reg_st2 = df_final[c_col_st2[0]].dropna().tolist() if c_col_st2 else []
+                    all_reg_students = set([str(s).split(" (")[0].strip() for s in reg_st1 + reg_st2 if str(s).strip()])
 
-                if not df_all_st.empty:
-                    dup_students = df_all_st[df_all_st.duplicated(subset=["الطالب"], keep=False)].sort_values(by="الطالب")
-                    if not dup_students.empty:
-                        st.error(f"⚠️ تنبيه: تم اكتشاف ({dup_students['الطالب'].nunique()}) طالب/طلبة مكررين في أكثر من مذكرة!")
-                        st.dataframe(dup_students, use_container_width=True)
-                    else:
-                        st.success("✅ ممتاز: لا يوجد أي طالب مكرر بين المذكرات المسجلة.")
+                    unregistered_students = []
+                    if not df_students.empty:
+                        for spec_k in SPECIALTIES:
+                            suffix = SPEC_SUFFIX_MAP.get(spec_k, "")
+                            if suffix:
+                                nom_ar_col = [c for c in df_students.columns if f"nom{suffix}" in c][0]
+                                prenom_ar_col = [c for c in df_students.columns if f"prenom{suffix}" in c][0]
+                                for _, row in df_students.iterrows():
+                                    n_ar = str(row.get(nom_ar_col, '')).strip()
+                                    p_ar = str(row.get(prenom_ar_col, '')).strip()
+                                    if n_ar and n_ar.lower() != 'nan':
+                                        full_ar = f"{n_ar} {p_ar}".strip()
+                                        if full_ar not in all_reg_students:
+                                            unregistered_students.append({"الاسم واللقب": full_ar, "التخصص": spec_k})
 
-                if single_student_memos:
-                    st.warning(f"ℹ️ توجد ({len(single_student_memos)}) مذكرة مسجلة بطالب واحد فقط:")
-                    st.dataframe(pd.DataFrame(single_student_memos), use_container_width=True)
+                    df_unreg_st = pd.DataFrame(unregistered_students)
+                    if not df_unreg_st.empty:
+                        filter_specs = st.multiselect("فرز حسب التخصص:", options=SPECIALTIES, default=SPECIALTIES, key="ms_filter_unreg_v95")
+                        if filter_specs:
+                            df_unreg_st = df_unreg_st[df_unreg_st["التخصص"].isin(filter_specs)]
 
-            st.markdown("---")
-            st.write("#### 📋 جدول جميع أساتذة القسم مع عدد المذكرات المسجلة لكل أستاذ:")
-            
-            t_name_col = [c for c in df_teachers.columns if "الاسم" in c or "اللقب" in c][0] if not df_teachers.empty else "اسم الأستاذ"
-            teachers_all_list = df_teachers[t_name_col].dropna().unique().tolist() if not df_teachers.empty else []
+                        df_unreg_st = df_unreg_st.sort_values(by="الاسم واللقب", ascending=True)
+                        df_unreg_st.index = range(1, len(df_unreg_st) + 1)
+                        st.dataframe(df_unreg_st, use_container_width=True)
 
-            teacher_memos_count = []
-            for tch in teachers_all_list:
-                cnt = 0
-                if not df_final.empty and t_col:
-                    cnt = len(df_final[df_final[t_col[0]].astype(str).str.strip() == str(tch).strip()])
-                teacher_memos_count.append({"اسم الأستاذ": tch, "عدد المذكرات المسجلة": cnt})
+                        if st.button("📥 تصدير قائمة الطلبة غير المسجلين (PDF)", key="btn_exp_unreg_pdf_v95"):
+                            pdf_unreg_bytes = generate_general_report_pdf(df_unreg_st, filter_specs, title_prefix="قائمة الطلبة غير المسجلين بالقسم")
+                            st.download_button("🖨️ تحميل PDF", data=pdf_unreg_bytes, file_name="الطلبة_غير_المسجلين.pdf", mime="application/pdf", key="dl_unreg_pdf_v95")
 
-            df_tch_stats = pd.DataFrame(teacher_memos_count)
-            if not df_tch_stats.empty:
-                df_tch_stats.index = range(1, len(df_tch_stats) + 1)
-                st.dataframe(df_tch_stats, use_container_width=True)
+                with d_tab2:
+                    st.write("### 🖨️ استخراج وتحميل استمارات المذكرات (فردياً ودُفعة واحدة)")
+                    df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                    if not df_final.empty:
+                        t_col_name = [c for c in df_final.columns if "أستاذ" in c or "استاذ" in c][0]
+                        
+                        df_final['أستاذ_نظيف'] = df_final[t_col_name].astype(str).str.strip()
+                        df_final['رقم_مذكرة_الأستاذ'] = df_final.groupby('أستاذ_نظيف').cumcount() + 1
+                        df_final['اسم_الملف'] = df_final['أستاذ_نظيف'] + df_final['رقم_مذكرة_الأستاذ'].astype(str)
 
-                pdf_tch_stats_bytes = generate_teachers_stats_pdf(df_tch_stats)
-                st.download_button(
-                    label="🖨️ طباعة تقرير إحصائيات الأساتذة الشامل مع الترويسة (PDF)",
-                    data=pdf_tch_stats_bytes,
-                    file_name="تقرير_إحصائيات_أساتذة_القسم.pdf",
-                    mime="application/pdf",
-                    key="btn_dl_tch_stats_pdf_v98"
-                )
+                        col_single, col_bulk = st.columns(2)
+                        
+                        with col_single:
+                            st.markdown("#### 📄 تحميل استمارة واحدة")
+                            file_options = df_final['اسم_الملف'].dropna().tolist()
+                            selected_file_label = st.selectbox("اختر الاستمارة المسمى باسم الأستاذ ورقمها:", ["-- اختر الاستمارة --"] + file_options, key="sb_dept_single_file_v97")
+                            
+                            if selected_file_label != "-- اختر الاستمارة --":
+                                form_row = df_final[df_final['اسم_الملف'] == selected_file_label].iloc[0]
+                                _, _, raw_st1_comb, r1_v, raw_st2_comb, r2_v = extract_students_data_from_row(form_row)
 
-        with d_tab4:
-            selected_specs_report = st.multiselect("حدد التخصصات المطلوب طباعتها:", options=SPECIALTIES, default=SPECIALTIES, key="ms_dept_v95")
-            df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
-            if st.button("📥 تصدير التقرير العام (PDF)", key="btn_print_dept_pdf_v95"):
-                pdf_b = generate_general_report_pdf(df_final, selected_specs_report)
-                st.download_button("🖨️ تحميل الملف", data=pdf_b, file_name="التقرير_العام.pdf", mime="application/pdf", key="dl_dept_pdf_v95")
+                                if " (" in raw_st1_comb and raw_st1_comb.endswith(")"):
+                                    st1_ar = raw_st1_comb.split(" (")[0].strip()
+                                    st1_fr = raw_st1_comb.split(" (")[1][:-1].strip()
+                                else:
+                                    st1_ar = raw_st1_comb.strip()
+                                    st1_fr = ""
+
+                                if raw_st2_comb and " (" in raw_st2_comb and raw_st2_comb.endswith(")"):
+                                    st2_ar = raw_st2_comb.split(" (")[0].strip()
+                                    st2_fr = raw_st2_comb.split(" (")[1][:-1].strip()
+                                else:
+                                    st2_ar = raw_st2_comb.strip()
+                                    st2_fr = ""
+
+                                t_name_val = extract_teacher_from_row(form_row)
+                                spec_val = extract_spec_from_row(form_row)
+                                title_val = extract_title_from_row(form_row)
+                                form_code_val = str(form_row.iloc[0]).strip() if len(form_row) > 0 else generate_random_code()
+
+                                saved_qr = str(form_row.iloc[9]).strip() if len(form_row) >= 10 and str(form_row.iloc[9]).strip().lower() not in ["", "nan", "none"] else ""
+                                if saved_qr:
+                                    qr_code_val = saved_qr
+                                else:
+                                    st2_qr_txt = f" / St2: {st2_ar}" if st2_ar else ""
+                                    qr_code_val = f"REF:{form_code_val} | TCH:{t_name_val} | SPEC:{spec_val} | St1:{st1_ar}{st2_qr_txt} | TITLE:{title_val}"
+
+                                dept_pdf_bytes = generate_pdf_document(
+                                    form_code_val,
+                                    t_name_val, spec_val,
+                                    st1_ar, st1_fr, r1_v,
+                                    st2_ar, st2_fr, r2_v,
+                                    title_val,
+                                    qr_code_str=qr_code_val
+                                )
+
+                                st.download_button(
+                                    label=f"🖨️ تحميل استمارة ({selected_file_label}.pdf)",
+                                    data=dept_pdf_bytes,
+                                    file_name=f"{selected_file_label}.pdf",
+                                    mime="application/pdf",
+                                    key="btn_dept_dl_single_v97"
+                                )
+
+                        with col_bulk:
+                            st.markdown("#### 📦 تحميل الاستمارات دفعة واحدة (ZIP)")
+                            bulk_choice = st.radio("خيارات التجميع للتحميل الجماعي:", ["جميع الاستمارات بالقسم", "حسب تخصص معين"], horizontal=True, key="rd_bulk_type_v97")
+                            
+                            target_bulk_df = df_final.copy()
+                            if bulk_choice == "حسب تخصص معين":
+                                selected_bulk_spec = st.selectbox("اختر التخصص للتنزيل الجماعي:", SPECIALTIES, key="sb_bulk_spec_v97")
+                                spec_col_bulk = [c for c in target_bulk_df.columns if "تخصص" in c or "التخصص" in c]
+                                if spec_col_bulk:
+                                    target_bulk_df = target_bulk_df[target_bulk_df[spec_col_bulk[0]] == selected_bulk_spec]
+
+                            if st.button("📦 إنتاج ملف الاستمارات الجماعي (ZIP)", key="btn_gen_bulk_zip_v97"):
+                                if not target_bulk_df.empty:
+                                    zip_buffer = BytesIO()
+                                    with zipfile.ZipFile(zip_buffer, "a", zipfile.ZIP_DEFLATED, False) as zip_file:
+                                        for _, form_row in target_bulk_df.iterrows():
+                                            _, _, raw_st1_comb, r1_v, raw_st2_comb, r2_v = extract_students_data_from_row(form_row)
+                                            
+                                            if " (" in raw_st1_comb and raw_st1_comb.endswith(")"):
+                                                st1_ar = raw_st1_comb.split(" (")[0].strip()
+                                                st1_fr = raw_st1_comb.split(" (")[1][:-1].strip()
+                                            else:
+                                                st1_ar = raw_st1_comb.strip()
+                                                st1_fr = ""
+
+                                            if raw_st2_comb and " (" in raw_st2_comb and raw_st2_comb.endswith(")"):
+                                                st2_ar = raw_st2_comb.split(" (")[0].strip()
+                                                st2_fr = raw_st2_comb.split(" (")[1][:-1].strip()
+                                            else:
+                                                st2_ar = raw_st2_comb.strip()
+                                                st2_fr = ""
+
+                                            t_name_val = extract_teacher_from_row(form_row)
+                                            spec_val = extract_spec_from_row(form_row)
+                                            title_val = extract_title_from_row(form_row)
+                                            file_label = form_row.get("اسم_الملف", f"استمارة_{t_name_val}")
+                                            form_code_val = str(form_row.iloc[0]).strip() if len(form_row) > 0 else generate_random_code()
+
+                                            saved_qr = str(form_row.iloc[9]).strip() if len(form_row) >= 10 and str(form_row.iloc[9]).strip().lower() not in ["", "nan", "none"] else ""
+                                            if saved_qr:
+                                                qr_code_val = saved_qr
+                                            else:
+                                                st2_qr_txt = f" / St2: {st2_ar}" if st2_ar else ""
+                                                qr_code_val = f"REF:{form_code_val} | TCH:{t_name_val} | SPEC:{spec_val} | St1:{st1_ar}{st2_qr_txt} | TITLE:{title_val}"
+
+                                            pdf_data = generate_pdf_document(
+                                                form_code_val,
+                                                t_name_val, spec_val,
+                                                st1_ar, st1_fr, r1_v,
+                                                st2_ar, st2_fr, r2_v,
+                                                title_val,
+                                                qr_code_str=qr_code_val
+                                            )
+                                            zip_file.writestr(f"{file_label}.pdf", pdf_data)
+
+                                    zip_buffer.seek(0)
+                                    st.toast("📦 تم تجميع واستخراج جميع الاستمارات بنجاح!")
+                                    st.download_button(
+                                        label="📥 اضغط هنا لتحميل أرشيف الاستمارات (ZIP)",
+                                        data=zip_buffer,
+                                        file_name="جميع_الاستمارات_المعتمدة.zip",
+                                        mime="application/zip",
+                                        key="btn_dl_zip_final_v97"
+                                    )
+                                else:
+                                    st.warning("لا توجد استمارات مطابقة للخيار المحدد.")
+
+                with d_tab3:
+                    st.write("### 📈 التفاصيل والإحصائيات العامة بالقسم")
+                    df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                    df_teachers = load_data_from_sheet(SHEET_TEACHERS)
+                    
+                    t_col = [c for c in df_final.columns if "أستاذ" in c or "استاذ" in c]
+
+                    if not df_final.empty:
+                        c_col_st1 = [c for c in df_final.columns if "طالب" in c and "1" in c]
+                        c_col_st2 = [c for c in df_final.columns if "طالب" in c and "2" in c]
+
+                        invalid_vals = ['', '---', 'nan', 'none', 'null', 'لا يوجد / خيار فردي']
+                        
+                        all_students_records = []
+                        single_student_memos = []
+
+                        for idx, row in df_final.iterrows():
+                            s1 = str(row[c_col_st1[0]]).strip() if c_col_st1 else ""
+                            s2 = str(row[c_col_st2[0]]).strip() if c_col_st2 else ""
+                            tch = extract_teacher_from_row(row)
+                            ttl = extract_title_from_row(row)
+                            spc = extract_spec_from_row(row)
+
+                            if s1.lower() not in invalid_vals:
+                                all_students_records.append({"الطالب": s1, "المشرف": tch, "التخصص": spc, "العنوان": ttl, "الخانة": "الطالب 1"})
+                            
+                            if s2.lower() not in invalid_vals:
+                                all_students_records.append({"الطالب": s2, "المشرف": tch, "التخصص": spc, "العنوان": ttl, "الخانة": "الطالب 2"})
+                            else:
+                                single_student_memos.append({"المشرف": tch, "التخصص": spc, "الطالب الوحيد": s1, "عنوان المذكرة": ttl})
+
+                        df_all_st = pd.DataFrame(all_students_records)
+                        unique_students_count = df_all_st["الطالب"].nunique() if not df_all_st.empty else 0
+
+                        c_m1, c_m2, c_m3, c_m4 = st.columns(4)
+                        with c_m1: st.metric("إجمالي المذكرات", len(df_final))
+                        with c_m2: st.metric("الطلبة الفعليون (بدون تكرار)", unique_students_count)
+                        with c_m3: st.metric("مذكرات بطالب واحد", len(single_student_memos))
+                        with c_m4: st.metric("الأساتذة المشرفون", df_final[t_col[0]].nunique() if t_col else 0)
+
+                        if not df_all_st.empty:
+                            dup_students = df_all_st[df_all_st.duplicated(subset=["الطالب"], keep=False)].sort_values(by="الطالب")
+                            if not dup_students.empty:
+                                st.error(f"⚠️ تنبيه: تم اكتشاف ({dup_students['الطالب'].nunique()}) طالب/طلبة مكررين في أكثر من مذكرة!")
+                                st.dataframe(dup_students, use_container_width=True)
+                            else:
+                                st.success("✅ ممتاز: لا يوجد أي طالب مكرر بين المذكرات المسجلة.")
+
+                        if single_student_memos:
+                            st.warning(f"ℹ️ توجد ({len(single_student_memos)}) مذكرة مسجلة بطالب واحد فقط:")
+                            st.dataframe(pd.DataFrame(single_student_memos), use_container_width=True)
+
+                    st.markdown("---")
+                    st.write("#### 📋 جدول جميع أساتذة القسم مع عدد المذكرات المسجلة لكل أستاذ:")
+                    
+                    t_name_col = [c for c in df_teachers.columns if "الاسم" in c or "اللقب" in c][0] if not df_teachers.empty else "اسم الأستاذ"
+                    teachers_all_list = df_teachers[t_name_col].dropna().unique().tolist() if not df_teachers.empty else []
+
+                    teacher_memos_count = []
+                    for tch in teachers_all_list:
+                        cnt = 0
+                        if not df_final.empty and t_col:
+                            cnt = len(df_final[df_final[t_col[0]].astype(str).str.strip() == str(tch).strip()])
+                        teacher_memos_count.append({"اسم الأستاذ": tch, "عدد المذكرات المسجلة": cnt})
+
+                    df_tch_stats = pd.DataFrame(teacher_memos_count)
+                    if not df_tch_stats.empty:
+                        df_tch_stats.index = range(1, len(df_tch_stats) + 1)
+                        st.dataframe(df_tch_stats, use_container_width=True)
+
+                        pdf_tch_stats_bytes = generate_teachers_stats_pdf(df_tch_stats)
+                        st.download_button(
+                            label="🖨️ طباعة تقرير إحصائيات الأساتذة الشامل مع الترويسة (PDF)",
+                            data=pdf_tch_stats_bytes,
+                            file_name="تقرير_إحصائيات_أساتذة_القسم.pdf",
+                            mime="application/pdf",
+                            key="btn_dl_tch_stats_pdf_v98"
+                        )
+
+                with d_tab4:
+                    selected_specs_report = st.multiselect("حدد التخصصات المطلوب طباعتها:", options=SPECIALTIES, default=SPECIALTIES, key="ms_dept_v95")
+                    df_final = load_data_from_sheet(SHEET_FINAL_REGISTRATIONS)
+                    if st.button("📥 تصدير التقرير العام (PDF)", key="btn_print_dept_pdf_v95"):
+                        pdf_b = generate_general_report_pdf(df_final, selected_specs_report)
+                        st.download_button("🖨️ تحميل الملف", data=pdf_b, file_name="التقرير_العام.pdf", mime="application/pdf", key="dl_dept_pdf_v95")
 
 # ==========================================
-# 4- لسان البرمجة والتطوير وإدارة النظام
+# 5- لسان البرمجة والتطوير وإدارة النظام
 # ==========================================
-with tab_dev_info:
+with main_tab_dev:
     st.subheader("💻 البرمجة والتطوير")
     
     st.markdown("""
@@ -2225,7 +2364,7 @@ with tab_dev_info:
         <h3 style="color:#1e3a8a; margin-top:0; font-size: 1.4rem;">حول المنصة السحابية:</h3>
         <p style="font-size: 1.15rem; line-height: 2.2; margin: 0; color: #1e293b;">
             هذه المنصة مصممة لأساتذة قسم اللغة والأدب العربي<br>
-            لإدارة مذكرات التخرج بدءاً باختيار العناوين وإيداع الاستمارات<br>
+            لإدارة كافة العمليات البيداغوجية ومذكرات التخرج بدءاً باختيار العناوين وإيداع الاستمارات<br>
             وانتهاءً بمناقشة المذكرة وإصدار محضر المناقشة.<br><br>
             <b>تطوير:</b> أ.د/ عبد الكريم خليل – قسم اللغة والأدب العربي<br>
             كلية الآداب واللغات – جامعة الوادي<br>
@@ -2248,7 +2387,7 @@ with tab_dev_info:
         st.markdown(f"""
         * **🔑 كلمة مرور تفعيل فترة التسجيل للأستاذ:** `{REGISTRATION_UNLOCK_PASS}`
         * **🔑 كلمة مرور تفعيل لسان محضر المناقشة (PV):** `{PV_UNLOCK_PASS}`
-        * **🔑 كلمة مرور تفعيل إفادة التأطير:** `{ATTESTATION_PASS}`
+        * **🔑 كلمة مرور تفعيل إفادة الإشراف:** `{ATTESTATION_PASS}`
         * **🔑 كلمة مرور المسؤول العام (Master Super Pass):** `{MASTER_SUPER_PASS}`
         * **🔑 كلمة مرور مسؤولَي الشعبتين (الإدارة العامة):** `1234`
         * **🔑 كلمة مرور إدارة النظام الحالية:** `{SYS_ADMIN_PASS}`
@@ -2269,6 +2408,14 @@ with tab_dev_info:
             st.dataframe(df_pass_reqs, use_container_width=True)
         else:
             st.info("لا توجد طلبات جديدة لكلمات المرور حالياً.")
+
+        st.markdown("---")
+        st.markdown("#### 📊 سجل مستعملي نافذة مساعد رصد النقاط:")
+        df_rasd_logs = load_data_from_sheet(SHEET_RASD_LOG)
+        if not df_rasd_logs.empty:
+            st.dataframe(df_rasd_logs, use_container_width=True)
+        else:
+            st.info("لم يتم تسجيل أي دخول لنافذة رصد النقاط بعد.")
             
         st.markdown("""</div>""", unsafe_allow_html=True)
     elif sys_pass_input != "":
