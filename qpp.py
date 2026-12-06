@@ -1182,10 +1182,12 @@ with main_tab_guide:
 with main_tab_rasd:
     st.markdown("""
     <div class="card-box" style="text-align: center; border-color: #1e3a8a;">
-        <h2 style="color: #1e3a8a; margin-bottom: 10px;">📘 دليل استعمال نافذة رصد النقاط</h2>
-        <p style="font-size: 1.05rem; color: #334155; line-height: 1.9; max-width: 780px; margin: 0 auto 15px auto;">
-            تتيح لك هذه النافذة الانتقال المباشر إلى واجهة مساعد رصد النقاط دون الحاجة إلى كلمة مرور.
-            يرجى تحديد اسمك من القائمة أدناه (أو اختيار زائر) لتوثيق عملية الدخول، ثم النقر على زر الانطلاق لفتح المساعد في لسان مستقل.
+        <h2 style="color: #1e3a8a; margin-bottom: 12px;">📘 دليل استعمال نافذة رصد النقاط</h2>
+        <p style="font-size: 1.08rem; color: #1e293b; line-height: 2; max-width: 820px; margin: 0 auto 12px auto;">
+            تتيح لك هذه النافذة الانتقال المباشر إلى واجهة مساعد رصد النقاط دون الحاجة إلى كلمة مرور. يرجى تحديد اسمك من القائمة أدناه لتسجيل عملية الدخول، ثم النقر على زر <b>ابدأ رصد نقاطي</b> لفتح المساعد في لسان مستقل.
+        </p>
+        <p style="font-size: 1.05rem; color: #0f766e; font-weight: 600; line-height: 1.9; max-width: 820px; margin: 0 auto 10px auto; background-color: #f0fdfa; padding: 10px 16px; border-radius: 8px; border: 1px solid #99f6e4;">
+            عند الدخول إلى نافذة الرصد يمكنك الاستغناء نهائيا عن الفأرة، واستعمال زر <b>Enter</b> فقط، وهو الذي ينقلك بين خانة البحث، وخلايا وضع علامات الطلبة، وهذا لتسريع عملية الرصد.
         </p>
     </div>
     """, unsafe_allow_html=True)
@@ -1195,7 +1197,7 @@ with main_tab_rasd:
     teachers_rasd_list = df_teachers_rasd[t_col_rasd].dropna().astype(str).str.strip().unique().tolist() if not df_teachers_rasd.empty else []
 
     default_rasd_idx = 0
-    rasd_options = ["-- اختر اسمك لبداية رصد علاماتك --", "زائر / أستاذ خارجي"] + teachers_rasd_list
+    rasd_options = ["--اختر اسمك لتوثيق الدخول --"] + teachers_rasd_list
     if st.session_state.teacher_logged_in and st.session_state.current_teacher in rasd_options:
         default_rasd_idx = rasd_options.index(st.session_state.current_teacher)
 
@@ -1224,7 +1226,7 @@ with main_tab_rasd:
 
         st.markdown("""
         <div style="text-align: center; margin: 20px 0;">
-            <a href="https://dirassat-loughawia-ai.github.io/grades/" target="_blank" rel="noopener noreferrer" class="rasd-launch-btn">
+            <a href="https://www.google.com" target="_blank" rel="noopener noreferrer" class="rasd-launch-btn">
                 🚀 ابدأ رصد نقاطي
             </a>
         </div>
@@ -1235,7 +1237,6 @@ with main_tab_rasd:
             <p style="color: #64748b; font-weight: bold;">⬇️ اختر اسمك من القائمة أعلاه لتفعيل زر «ابدأ رصد نقاطي»</p>
         </div>
         """, unsafe_allow_html=True)
-
 # ==========================================
 # 4- لسان إدارة مذكرة الماستر (المستوى الثاني والثالث)
 # ==========================================
