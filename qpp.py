@@ -1195,7 +1195,7 @@ with main_tab_rasd:
     teachers_rasd_list = df_teachers_rasd[t_col_rasd].dropna().astype(str).str.strip().unique().tolist() if not df_teachers_rasd.empty else []
 
     default_rasd_idx = 0
-    rasd_options = ["-- اختر اسمك لتوثيق الدخول --", "زائر / أستاذ خارجي"] + teachers_rasd_list
+    rasd_options = ["-- اختر اسمك لبداية رصد علاماتك --", "زائر / أستاذ خارجي"] + teachers_rasd_list
     if st.session_state.teacher_logged_in and st.session_state.current_teacher in rasd_options:
         default_rasd_idx = rasd_options.index(st.session_state.current_teacher)
 
