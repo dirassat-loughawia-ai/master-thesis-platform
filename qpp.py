@@ -1177,17 +1177,35 @@ with main_tab_guide:
         st.warning("⚠️ يتعذر الاتصال بملف دليل الاستعمال من مستودع GitHub حالياً، يرجى التأكد من رفع ملف باسم 'دليل الاستعمال.pdf' على مستودعك.")
 
 # ==========================================
-# 3- لسان مساعد رصد النقاط (دون كلمة مرور + تتبع المستعمل)
+# 3- لسان مساعد رصد النقاط (زر ظاهر ومُعطّل حتى اختيار اسم الأستاذ حصراً)
 # ==========================================
 with main_tab_rasd:
     st.markdown("""
+    <style>
+        .rasd-disabled-btn {
+            display: inline-block;
+            background-color: #cbd5e1;
+            color: #64748b !important;
+            text-decoration: none !important;
+            font-size: 1.25rem;
+            font-weight: bold;
+            padding: 14px 36px;
+            border-radius: 12px;
+            border: 2px dashed #94a3b8;
+            cursor: not-allowed;
+            pointer-events: none;
+            user-select: none;
+            opacity: 0.75;
+            margin: 15px auto;
+        }
+    </style>
     <div class="card-box" style="text-align: center; border-color: #1e3a8a;">
         <h2 style="color: #1e3a8a; margin-bottom: 12px;">📘 دليل استعمال نافذة رصد النقاط</h2>
         <p style="font-size: 1.08rem; color: #1e293b; line-height: 2; max-width: 820px; margin: 0 auto 12px auto;">
             تتيح لك هذه النافذة الانتقال المباشر إلى واجهة مساعد رصد النقاط دون الحاجة إلى كلمة مرور. يرجى تحديد اسمك من القائمة أدناه لتسجيل عملية الدخول، ثم النقر على زر <b>ابدأ رصد نقاطي</b> لفتح المساعد في لسان مستقل.
         </p>
         <p style="font-size: 1.05rem; color: #0f766e; font-weight: 600; line-height: 1.9; max-width: 820px; margin: 0 auto 10px auto; background-color: #f0fdfa; padding: 10px 16px; border-radius: 8px; border: 1px solid #99f6e4;">
-            عند الدخول إلى نافذة الرصد يمكنك الاستغناء نهائيا عن الفأرة، واستعمال زر <b>Enter</b> فقط، وهو الذي ينقلك بين خانة البحث، وخلايا وضع علامات الطلبة، وهذا لتسريع عملية الرصد.
+            عند الدخول إلى نافذة الرصد يمكنك الاستغناء نهائيا عن الفأرة، واستعمال زر <b>Enter</b> فقط، </p> وهو الذي ينقلك بين خانة البحث عن أسماء الطلبة، وخلايا وضع علامات الطلبة، وهذا لتسريع عملية الرصد.
         </p>
     </div>
     """, unsafe_allow_html=True)
@@ -1196,8 +1214,10 @@ with main_tab_rasd:
     t_col_rasd = [c for c in df_teachers_rasd.columns if "الاسم" in c or "اللقب" in c][0] if not df_teachers_rasd.empty else "اسم الأستاذ"
     teachers_rasd_list = df_teachers_rasd[t_col_rasd].dropna().astype(str).str.strip().unique().tolist() if not df_teachers_rasd.empty else []
 
+    placeholder_opt = "-- اختر اسم الأستاذ لتفعيل الزر --"
+    rasd_options = [placeholder_opt] + teachers_rasd_list
+
     default_rasd_idx = 0
-    rasd_options = ["--اختر اسمك لتوثيق الدخول --"] + teachers_rasd_list
     if st.session_state.teacher_logged_in and st.session_state.current_teacher in rasd_options:
         default_rasd_idx = rasd_options.index(st.session_state.current_teacher)
 
@@ -1213,7 +1233,7 @@ with main_tab_rasd:
     if 'rasd_logged_users' not in st.session_state:
         st.session_state.rasd_logged_users = set()
 
-    if rasd_user_name != "-- اختر اسمك لتوثيق الدخول --":
+    if rasd_user_name != placeholder_opt and rasd_user_name in teachers_rasd_list:
         if rasd_user_name not in st.session_state.rasd_logged_users:
             log_entry = {
                 "اسم المستعمل": rasd_user_name,
@@ -1226,15 +1246,20 @@ with main_tab_rasd:
 
         st.markdown("""
         <div style="text-align: center; margin: 20px 0;">
-            <a href="https://www.google.com" target="_blank" rel="noopener noreferrer" class="rasd-launch-btn">
+            <a href="https://dirassat-loughawia-ai.github.io/grades/" target="_blank" rel="noopener noreferrer" class="rasd-launch-btn">
                 🚀 ابدأ رصد نقاطي
             </a>
         </div>
         """, unsafe_allow_html=True)
     else:
         st.markdown("""
-        <div style="text-align: center; margin: 15px 0;">
-            <p style="color: #64748b; font-weight: bold;">⬇️ اختر اسمك من القائمة أعلاه لتفعيل زر «ابدأ رصد نقاطي»</p>
+        <div style="text-align: center; margin: 20px 0;">
+            <span class="rasd-disabled-btn" title="يرجى اختيار اسم الأستاذ أولاً لتفعيل الزر">
+                🔒 ابدأ رصد نقاطي
+            </span>
+            <p style="color: #64748b; font-size: 0.95rem; margin-top: 6px;">
+                ⬆️ الزر غير مفعّل حالياً؛ يتفعّل تلقائياً فور اختيار اسم الأستاذ من القائمة أعلاه.
+            </p>
         </div>
         """, unsafe_allow_html=True)
 # ==========================================
