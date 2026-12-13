@@ -1459,24 +1459,20 @@ with main_tab_exam:
                     </thead>
                     <tbody>
                 """
+# بناء الجدول الشبكي المنسق (بدون مسافات بادئة حتى لا يعامله Markdown ككود خام)
+                rows_html_str = ""
                 for r in w_info["grid_rows"]:
                     c1 = r["الحصة 1 (08:30 - 10:00)"]
                     c2 = r["الحصة 2 (10:15 - 11:45)"]
                     c3 = r["الحصة 3 (12:00 - 13:30)"]
-                    
+
                     s1_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if c1 != "—" else "color: #94a3b8;"
                     s2_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if c2 != "—" else "color: #94a3b8;"
                     s3_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if c3 != "—" else "color: #94a3b8;"
 
-                    grid_html += f"""
-                        <tr>
-                            <td style="padding: 11px; border: 1px solid #cbd5e1; background-color: #f1f5f9; font-weight: bold; color: #0f172a;">{r['اليوم']}</td>
-                            <td style="padding: 11px; border: 1px solid #cbd5e1; {s1_style}">{c1}</td>
-                            <td style="padding: 11px; border: 1px solid #cbd5e1; {s2_style}">{c2}</td>
-                            <td style="padding: 11px; border: 1px solid #cbd5e1; {s3_style}">{c3}</td>
-                        </tr>
-                    """
-                grid_html += "</tbody></table></div>"
+                    rows_html_str += f'<tr><td style="padding: 11px; border: 1px solid #cbd5e1; background-color: #f1f5f9; font-weight: bold; color: #0f172a;">{r["اليوم"]}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s1_style}">{c1}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s2_style}">{c2}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s3_style}">{c3}</td></tr>'
+
+                grid_html = f'<div style="overflow-x: auto; margin-bottom: 20px;"><table style="width: 100%; border-collapse: collapse; text-align: center; background: #ffffff; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.06);"><thead><tr style="background-color: #1e3a8a; color: #ffffff;"><th style="padding: 12px; border: 1px solid #cbd5e1; width: 22%;">اليوم</th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 26%;">الحصة 1<br><span dir="ltr" style="font-size: 0.85rem; font-weight: normal;">08:30 - 10:00</span></th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 26%;">الحصة 2<br><span dir="ltr" style="font-size: 0.85rem; font-weight: normal;">10:15 - 11:45</span></th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 26%;">الحصة 3<br><span dir="ltr" style="font-size: 0.85rem; font-weight: normal;">12:00 - 13:30</span></th></tr></thead><tbody>{rows_html_str}</tbody></table></div>'
                 st.markdown(grid_html, unsafe_allow_html=True)
 
             html_surv_bytes = generate_surveillance_printable_html(curr_ex_teacher, weeks_schedule)
