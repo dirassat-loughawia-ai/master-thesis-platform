@@ -1,6 +1,6 @@
 import re
 import streamlit as st
-import streaبmlit.components.v1 as components
+import streamlit.components.v1 as components
 import pandas as pd
 import os
 import requests
