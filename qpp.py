@@ -415,65 +415,75 @@ def parse_teacher_surveillance(df_surv, teacher_name):
         })
     return schedule
 
-def generate_surveillance_pdf(teacher_name, schedule_list):
-    try:
-        from fpdf import FPDF
-    except ImportError:
-        import fpdf
-        FPDF = fpdf.FPDF
+def generate_surveillance_printable_html(teacher_name, schedule_list):
+    rows_html = ""
+    for idx, item in enumerate(schedule_list, start=1):
+        rows_html += f"""
+        <tr>
+            <td>{idx}</td>
+            <td>{item['اليوم']}</td>
+            <td>{item['الحصة']}</td>
+            <td dir="ltr">{item['التوقيت']}</td>
+            <td><strong>{item['القاعة / المدرج']}</strong></td>
+        </tr>
+        """
 
-    pdf = FPDF(orientation='P', unit='mm', format='A4')
-    pdf.add_page()
-    pdf.set_auto_page_break(auto=True, margin=15)
-
-    font_path = get_arabic_font() if 'get_arabic_font' in globals() else None
-    if font_path:
-        pdf.add_font('Amiri', '', font_path, uni=True)
-        pdf.set_font('Amiri', '', 13)
-    else:
-        pdf.set_font('Arial', '', 12)
-
-    # الترويسة الرسمية
-    pdf.cell(0, 8, fix_ar("الجمهورية الجزائرية الديمقراطية الشعبية"), ln=True, align='C')
-    pdf.cell(0, 8, fix_ar("وزارة التعليم العالي والبحث العلمي"), ln=True, align='C')
-    pdf.cell(0, 8, fix_ar("جامعة الشهيد حمه لخضر - الوادي"), ln=True, align='C')
-    pdf.cell(0, 8, fix_ar("كلية الآداب واللغات - قسم اللغة والأدب العربي"), ln=True, align='C')
-    pdf.ln(5)
-
-    pdf.set_font('Amiri', '', 16) if font_path else pdf.set_font('Arial', 'B', 14)
-    pdf.cell(0, 10, fix_ar("جدول المراقبة الفردي للامتحانات النهائية"), ln=True, align='C')
-    pdf.ln(4)
-
-    pdf.set_font('Amiri', '', 13) if font_path else pdf.set_font('Arial', '', 12)
-    pdf.cell(0, 9, fix_ar(f"الأستاذ(ة) الحارس(ة): {teacher_name}"), ln=True, align='R')
-    pdf.cell(0, 9, fix_ar(f"إجمالي حصص المراقبة المسندة: {len(schedule_list)} حصص"), ln=True, align='R')
-    pdf.ln(4)
-
-    # رأس الجدول (من اليمين إلى اليسار)
-    col_widths = [50, 45, 45, 50]
-    headers = ["القاعة / المدرج", "التوقيت", "الحصة", "اليوم"]
-
-    pdf.set_fill_color(30, 58, 138)
-    pdf.set_text_color(255, 255, 255)
-    for w, h in zip(col_widths, headers):
-        pdf.cell(w, 10, fix_ar(h), border=1, align='C', fill=True)
-    pdf.ln()
-
-    # صفوف الجدول
-    pdf.set_text_color(0, 0, 0)
-    for item in schedule_list:
-        vals = [item["القاعة / المدرج"], item["التوقيت"], item["الحصة"], item["اليوم"]]
-        for w, v in zip(col_widths, vals):
-            pdf.cell(w, 10, fix_ar(v), border=1, align='C')
-        pdf.ln()
-
-    pdf.ln(8)
-    pdf.set_font('Amiri', '', 11) if font_path else pdf.set_font('Arial', '', 10)
-    pdf.cell(0, 8, fix_ar(f"تاريخ الاستخراج من المنصة: {datetime.now().strftime('%Y/%m/%d - %H:%M')}"), ln=True, align='L')
-
-    out = pdf.output(dest='S')
-    return out.encode('latin-1') if isinstance(out, str) else bytes(out)
-    # --- 3. إعداد الخطوط والصور ---
+    html_content = f"""
+    <!DOCTYPE html>
+    <html lang="ar" dir="rtl">
+    <head>
+        <meta charset="UTF-8">
+        <title>جدول مراقبة - {teacher_name}</title>
+        <style>
+            @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap');
+            body {{ font-family: 'Amiri', 'Traditional Arabic', Arial, sans-serif; padding: 25px; color: #000; direction: rtl; }}
+            .header {{ text-align: center; line-height: 1.6; border-bottom: 2px solid #1e3a8a; padding-bottom: 12px; margin-bottom: 20px; }}
+            .header h3, .header h4 {{ margin: 2px 0; }}
+            .title {{ text-align: center; font-size: 20px; font-weight: bold; color: #1e3a8a; margin: 15px 0; text-decoration: underline; }}
+            .meta {{ font-size: 16px; margin-bottom: 15px; line-height: 1.8; }}
+            table {{ width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 15px; }}
+            th {{ background-color: #1e3a8a; color: #ffffff; padding: 10px; border: 1px solid #000; }}
+            td {{ padding: 9px; text-align: center; border: 1px solid #000; }}
+            tr:nth-child(even) {{ background-color: #f8fafc; }}
+            .footer {{ margin-top: 25px; font-size: 13px; text-align: left; color: #475569; }}
+            @media print {{
+                body {{ padding: 0; }}
+                th {{ background-color: #e2e8f0 !important; color: #000 !important; -webkit-print-color-adjust: exact; }}
+            }}
+        </style>
+    </head>
+    <body>
+        <div class="header">
+            <h4>الجمهورية الجزائرية الديمقراطية الشعبية</h4>
+            <h4>وزارة التعليم العالي والبحث العلمي</h4>
+            <h3>جامعة الشهيد حمه لخضر - الوادي</h3>
+            <h4>كلية الآداب واللغات - قسم اللغة والأدب العربي</h4>
+        </div>
+        <div class="title">جدول المراقبة الفردي للامتحانات النهائية</div>
+        <div class="meta">
+            <div><strong>الأستاذ(ة) الحارس(ة):</strong> {teacher_name}</div>
+            <div><strong>إجمالي حصص المراقبة المسندة:</strong> {len(schedule_list)} حصص</div>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>الرقم</th>
+                    <th>اليوم</th>
+                    <th>الحصة</th>
+                    <th>التوقيت</th>
+                    <th>القاعة / المدرج</th>
+                </tr>
+            </thead>
+            <tbody>
+                {rows_html}
+            </tbody>
+        </table>
+        <div class="footer">تاريخ الاستخراج من المنصة: {datetime.now().strftime('%Y/%m/%d - %H:%M')}</div>
+    </body>
+    </html>
+    """
+    return html_content.encode("utf-8")
+# --- 3. إعداد الخطوط والصور ---
 def setup_arabic_font():
     local_fonts = ["trado.ttf", "Traditional Arabic.ttf", "Traditional-Arabic.ttf", "Amiri-Regular.ttf", "arial.ttf"]
     for font_p in local_fonts:
@@ -1414,14 +1424,14 @@ with main_tab_exam:
             df_my_sched.index = range(1, len(df_my_sched) + 1)
             st.table(df_my_sched)
 
-            # زر تحميل PDF
-            pdf_surv_bytes = generate_surveillance_pdf(selected_ex_teacher, my_schedule)
+# زر تحميل نسخة قابلة للطباعة والحفظ كـ PDF
+            html_surv_bytes = generate_surveillance_printable_html(selected_ex_teacher, my_schedule)
             st.download_button(
-                label="🖨️ تحميل جدول مراقبتي الشخصي (PDF)",
-                data=pdf_surv_bytes,
-                file_name=f"جدول_مراقبة_{selected_ex_teacher}.pdf",
-                mime="application/pdf",
-                key="btn_dl_surveillance_pdf"
+                label="🖨️ تحميل جدول مراقبتي الشخصي (للطباعة / PDF)",
+                data=html_surv_bytes,
+                file_name=f"جدول_مراقبة_{selected_ex_teacher}.html",
+                mime="text/html",
+                key="btn_dl_surveillance_html"
             )
         else:
             st.info(f"ℹ️ لا توجد حصص مراقبة مسجلة باسم الأستاذ(ة) **{selected_ex_teacher}** في الجدول الحالي.")
