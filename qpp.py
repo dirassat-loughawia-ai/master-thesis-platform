@@ -1369,72 +1369,42 @@ with main_tab_guide:
         st.warning("⚠️ يتعذر الاتصال بملف دليل الاستعمال من مستودع GitHub حالياً، يرجى التأكد من رفع ملف باسم 'دليل الاستعمال.pdf' على مستودعك.")
 
 # ==========================================
-# 3- لسان مساعد رصد النقاط (زر ظاهر ومُعطّل حتى اختيار اسم الأستاذ حصراً)
-# ==========================================
-# ==========================================
-# لسان الامتحان النهائي (جدول مراقبة الأستاذ)
+# لسان الامتحان النهائي (خاص بالأستاذ مسجل الدخول فقط)
 # ==========================================
 with main_tab_exam:
     st.markdown("""
     <div class="card-box" style="text-align: center; border-color: #1e3a8a;">
         <h2 style="color: #1e3a8a; margin-bottom: 8px;">📅 جدول مراقبة الامتحانات النهائية</h2>
         <p style="font-size: 1.05rem; color: #334155; margin: 0;">
-            اختر اسمك من القائمة أدناه لمعاينة أيام ومواقيت وقاعات الحراسة المسندة إليك، مع إمكانية تحميل نسختك بصيغة PDF.
+            هذه المساحة مخصصة لعرض جدول الحراسة الشخصي للأستاذ(ة) مسجّل الدخول.
         </p>
     </div>
     """, unsafe_allow_html=True)
 
-    df_surv = load_data_from_sheet(SHEET_SURVEILLANCE)
-    df_teachers_ex = load_data_from_sheet(SHEET_TEACHERS)
-    
-    # استخراج قائمة الأساتذة من جدول المراقبة أو قائمة الأساتذة
-    teachers_ex_list = []
-    if not df_surv.empty:
-        g_cols = [c for c in df_surv.columns if "حارس" in str(c) or "أستاذ" in str(c) or "استاذ" in str(c)]
-        if g_cols:
-            teachers_ex_list = df_surv[g_cols[0]].dropna().astype(str).str.strip().unique().tolist()
-    if not teachers_ex_list and not df_teachers_ex.empty:
-        t_c = [c for c in df_teachers_ex.columns if "الاسم" in c or "اللقب" in c][0]
-        teachers_ex_list = df_teachers_ex[t_c].dropna().astype(str).str.strip().unique().tolist()
+    if not st.session_state.get('teacher_logged_in', False) or not st.session_state.get('current_teacher', '').strip():
+        st.warning("🔒 عذراً، هذه الخدمة متاحة فقط للأساتذة مسجّلي الدخول. يرجى التوجه إلى لسان «🔐 الدخول إلى حسابي» أولاً ثم العودة إلى هنا.")
+    else:
+        curr_ex_teacher = st.session_state.current_teacher.strip()
+        df_surv = load_data_from_sheet(SHEET_SURVEILLANCE)
+        my_schedule = parse_teacher_surveillance(df_surv, curr_ex_teacher)
 
-    placeholder_ex = "-- اختر اسم الأستاذ لعرض جدول المراقبة --"
-    ex_options = [placeholder_ex] + teachers_ex_list
-
-    default_ex_idx = 0
-    if st.session_state.teacher_logged_in and st.session_state.current_teacher in ex_options:
-        default_ex_idx = ex_options.index(st.session_state.current_teacher)
-
-    col_e1, col_e_mid, col_e2 = st.columns([1, 2, 1])
-    with col_e_mid:
-        selected_ex_teacher = st.selectbox(
-            "👤 اسم الأستاذ(ة):",
-            options=ex_options,
-            index=default_ex_idx,
-            key="sb_exam_surveillance_teacher"
-        )
-
-    if selected_ex_teacher != placeholder_ex:
-        my_schedule = parse_teacher_surveillance(df_surv, selected_ex_teacher)
-        
         if my_schedule:
-            st.success(f"📋 الأستاذ(ة) **{selected_ex_teacher}** — إجمالي حصص المراقبة المسندة إليك: **{len(my_schedule)}** حصص.")
-            
-            # عرض الجدول المنسق
+            st.success(f"📋 الأستاذ(ة) **{curr_ex_teacher}** — إجمالي حصص المراقبة المسندة إليك: **{len(my_schedule)}** حصص.")
+
             df_my_sched = pd.DataFrame(my_schedule)
             df_my_sched.index = range(1, len(df_my_sched) + 1)
             st.table(df_my_sched)
 
-# زر تحميل نسخة قابلة للطباعة والحفظ كـ PDF
-            html_surv_bytes = generate_surveillance_printable_html(selected_ex_teacher, my_schedule)
+            html_surv_bytes = generate_surveillance_printable_html(curr_ex_teacher, my_schedule)
             st.download_button(
                 label="🖨️ تحميل جدول مراقبتي الشخصي (للطباعة / PDF)",
                 data=html_surv_bytes,
-                file_name=f"جدول_مراقبة_{selected_ex_teacher}.html",
+                file_name=f"جدول_مراقبة_{curr_ex_teacher}.html",
                 mime="text/html",
                 key="btn_dl_surveillance_html"
             )
         else:
-            st.info(f"ℹ️ لا توجد حصص مراقبة مسجلة باسم الأستاذ(ة) **{selected_ex_teacher}** في الجدول الحالي.")
+            st.info(f"ℹ️ الأستاذ(ة) **{curr_ex_teacher}**، لا توجد حصص مراقبة مسجلة باسمك في الجدول الحالي.")
             
 with main_tab_rasd:
     st.markdown("""
