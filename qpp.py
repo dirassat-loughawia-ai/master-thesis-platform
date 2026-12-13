@@ -1,6 +1,6 @@
 import re
 import streamlit as st
-import streamlit.components.v1 as components
+import streaبmlit.components.v1 as components
 import pandas as pd
 import os
 import requests
@@ -37,7 +37,7 @@ st.set_page_config(
 GITHUB_RAW_BASE_URL = "https://raw.githubusercontent.com/USERNAME/REPOSITORY/main/"
 
 SPREADSHEET_ID = "1GvS4BE2WL18peY97GAfjRJz9LdZTCZYWlV7P-QsJpOQ"
-WEB_APP_URL = "https://script.google.com/macros/s/AKfycby5yRRbduaxk3Lp1fIwPaMJ0Xb2tQndzYRKIliYXXtyBVwOceO_i6F9GR3VZ7_Ixtds3w/exec"
+WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwAEPHwFhzsDRc2vjk5ZlWzUoWUg03Wv20uZgQnn_-QrRyo1hqlZiTdYPIidD6IUos55w/exec"
 
 SHEET_TEACHERS = "قائمة الأساتذة"
 SHEET_ADMINS = "كلمات مرور المسؤولين"
