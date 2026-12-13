@@ -416,11 +416,17 @@ def parse_teacher_surveillance(df_surv, teacher_name):
     return schedule
 
 def generate_surveillance_pdf(teacher_name, schedule_list):
+    try:
+        from fpdf import FPDF
+    except ImportError:
+        import fpdf
+        FPDF = fpdf.FPDF
+
     pdf = FPDF(orientation='P', unit='mm', format='A4')
     pdf.add_page()
     pdf.set_auto_page_break(auto=True, margin=15)
-    
-    font_path = get_arabic_font()
+
+    font_path = get_arabic_font() if 'get_arabic_font' in globals() else None
     if font_path:
         pdf.add_font('Amiri', '', font_path, uni=True)
         pdf.set_font('Amiri', '', 13)
@@ -433,7 +439,7 @@ def generate_surveillance_pdf(teacher_name, schedule_list):
     pdf.cell(0, 8, fix_ar("جامعة الشهيد حمه لخضر - الوادي"), ln=True, align='C')
     pdf.cell(0, 8, fix_ar("كلية الآداب واللغات - قسم اللغة والأدب العربي"), ln=True, align='C')
     pdf.ln(5)
-    
+
     pdf.set_font('Amiri', '', 16) if font_path else pdf.set_font('Arial', 'B', 14)
     pdf.cell(0, 10, fix_ar("جدول المراقبة الفردي للامتحانات النهائية"), ln=True, align='C')
     pdf.ln(4)
@@ -444,9 +450,9 @@ def generate_surveillance_pdf(teacher_name, schedule_list):
     pdf.ln(4)
 
     # رأس الجدول (من اليمين إلى اليسار)
-    col_widths = [50, 45, 45, 50] # القاعة | التوقيت | الحصة | اليوم
+    col_widths = [50, 45, 45, 50]
     headers = ["القاعة / المدرج", "التوقيت", "الحصة", "اليوم"]
-    
+
     pdf.set_fill_color(30, 58, 138)
     pdf.set_text_color(255, 255, 255)
     for w, h in zip(col_widths, headers):
@@ -465,8 +471,9 @@ def generate_surveillance_pdf(teacher_name, schedule_list):
     pdf.set_font('Amiri', '', 11) if font_path else pdf.set_font('Arial', '', 10)
     pdf.cell(0, 8, fix_ar(f"تاريخ الاستخراج من المنصة: {datetime.now().strftime('%Y/%m/%d - %H:%M')}"), ln=True, align='L')
 
-    return bytes(pdf.output())
-# --- 3. إعداد الخطوط والصور ---
+    out = pdf.output(dest='S')
+    return out.encode('latin-1') if isinstance(out, str) else bytes(out)
+    # --- 3. إعداد الخطوط والصور ---
 def setup_arabic_font():
     local_fonts = ["trado.ttf", "Traditional Arabic.ttf", "Traditional-Arabic.ttf", "Amiri-Regular.ttf", "arial.ttf"]
     for font_p in local_fonts:
