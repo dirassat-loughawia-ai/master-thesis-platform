@@ -1122,8 +1122,8 @@ with main_tab_login:
         """, unsafe_allow_html=True)
 
         if st.session_state.pass_changed_done:
-            st.success("✅ تم تحديث كلمة المرور في قاعدة البيانات بنجاح! يمكنك الدخول بها في المرة القادمة.")
-            if st.button("🔄 تغييرها مرة أخرى", key="btn_reopen_pass_change"):
+            st.success("✅ أستاذنا الفاضل، لقد تم تحديث كلمة المرور في قاعدة البيانات بنجاح! يمكنك الدخول بها في الجلسة القادمة.")
+            if st.button("🔄 تغيير كلمة المرور، مرة أخرى", key="btn_reopen_pass_change"):
                 st.session_state.pass_changed_done = False
                 st.rerun()
         else:
