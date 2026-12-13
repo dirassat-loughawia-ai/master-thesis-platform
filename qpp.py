@@ -341,6 +341,15 @@ def update_mod_request_status_in_sheet(orig_title, status, handler, teacher_name
         update_title_in_sheets_after_approval(teacher_name, orig_title, new_title)
     return success
 
+def update_teacher_password_in_sheet(teacher_name, new_password):
+    payload = {
+        "action": "update_teacher_password",
+        "sheet_name": SHEET_TEACHERS,
+        "teacher_name": str(teacher_name).strip(),
+        "new_password": str(new_password).strip()
+    }
+    return send_payload_to_script(payload)
+    
 # --- 3. إعداد الخطوط والصور ---
 def setup_arabic_font():
     local_fonts = ["trado.ttf", "Traditional Arabic.ttf", "Traditional-Arabic.ttf", "Amiri-Regular.ttf", "arial.ttf"]
@@ -1097,37 +1106,49 @@ with main_tab_login:
     st.subheader("🔐 تسجيل الدخول للأستاذ")
     df_teachers = load_data_from_sheet(SHEET_TEACHERS)
     
-    if st.session_state.teacher_logged_in:
+if st.session_state.teacher_logged_in:
+        curr_tch = st.session_state.current_teacher
         st.markdown(f"""
         <div class="status-msg-success">
-            الأستاذ-ة- المحترم-ة- ({st.session_state.current_teacher}) لقد تم تسجيل الدخول بنجاح.
+            الأستاذ-ة- المحترم-ة- ({curr_tch}) لقد تم تسجيل الدخول بنجاح.
         </div>
         """, unsafe_allow_html=True)
+
+        with st.expander("🔑 تغيير كلمة المرور الخاصة بحسابي"):
+            name_col, pass_col = None, None
+            if not df_teachers.empty:
+                for c in df_teachers.columns:
+                    if "الاسم" in c or "اللقب" in c: name_col = c
+                    if "كلمة" in c or "المرور" in c: pass_col = c
+
+            old_p = st.text_input("كلمة المرور الحالية:", type="password", key="inp_old_tch_pass")
+            new_p1 = st.text_input("كلمة المرور الجديدة:", type="password", key="inp_new_tch_pass1")
+            new_p2 = st.text_input("تأكيد كلمة المرور الجديدة:", type="password", key="inp_new_tch_pass2")
+
+            if st.button("💾 حفظ كلمة المرور الجديدة", key="btn_save_new_tch_pass"):
+                if not old_p or not new_p1 or not new_p2:
+                    st.warning("⚠️ يرجى ملء جميع الحقول الثلاثة.")
+                elif new_p1 != new_p2:
+                    st.error("❌ كلمتا المرور الجديدتان غير متطابقتين!")
+                elif len(new_p1.strip()) < 4:
+                    st.warning("⚠️ يرجى اختيار كلمة مرور لا تقل عن 4 أحرف أو أرقام.")
+                else:
+                    real_pass = df_teachers[df_teachers[name_col] == curr_tch][pass_col].values if (name_col and pass_col) else []
+                    is_valid_old = (str(old_p) == MASTER_SUPER_PASS) or (len(real_pass) > 0 and str(real_pass[0]).strip() == str(old_p).strip())
+
+                    if not is_valid_old:
+                        st.error("❌ كلمة المرور الحالية غير صحيحة!")
+                    else:
+                        if update_teacher_password_in_sheet(curr_tch, new_p1.strip()):
+                            st.success("✅ تم تحديث كلمة المرور بنجاح! يمكنك استخدامها في تسجيل الدخول القادم.")
+                            st.toast("🔑 تم حفظ كلمة المرور الجديدة سحابياً!")
+                        else:
+                            st.error("⚠️ تعذر التحديث سحابياً، تأكد من تفعيل دالة التحديث في Google Apps Script.")
+
         if st.button("🔴 تسجيل الخروج", key="btn_logout_teacher_v95"):
             st.session_state.clear()
             st.rerun()
-    else:
-        name_col, pass_col = None, None
-        if not df_teachers.empty:
-            for c in df_teachers.columns:
-                if "الاسم" in c or "اللقب" in c: name_col = c
-                if "كلمة" in c or "المرور" in c: pass_col = c
-        
-        if df_teachers.size > 0 and name_col:
-            teacher_list = df_teachers[name_col].dropna().unique().tolist()
-            selected_teacher = st.selectbox("اختر اسم الأستاذ:", ["-- اختر اسمك --"] + teacher_list, key="sb_t_login_v95")
-            input_pass = st.text_input("كلمة المرور:", type="password", key="inp_t_pass_v95")
-            
-            if st.button("الدخول إلى حسابي 🚀", key="btn_t_login_v95"):
-                if selected_teacher != "-- اختر اسمك --":
-                    real_pass = df_teachers[df_teachers[name_col] == selected_teacher][pass_col].values if pass_col else []
-                    if str(input_pass) == MASTER_SUPER_PASS or (len(real_pass) > 0 and str(real_pass[0]) == str(input_pass)):
-                        st.session_state.teacher_logged_in = True
-                        st.session_state.current_teacher = selected_teacher.strip()
-                        st.session_state.saved_successfully = False
-                        st.toast("✅ تم تسجيل الدخول بنجاح!")
-                        st.rerun()
-                    else:
+        else:
                         st.error("❌ كلمة المرور غير صحيحة!")
 
 # ==========================================
