@@ -37,7 +37,7 @@ st.set_page_config(
 GITHUB_RAW_BASE_URL = "https://raw.githubusercontent.com/USERNAME/REPOSITORY/main/"
 
 SPREADSHEET_ID = "1GvS4BE2WL18peY97GAfjRJz9LdZTCZYWlV7P-QsJpOQ"
-WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwAEPHwFhzsDRc2vjk5ZlWzUoWUg03Wv20uZgQnn_-QrRyo1hqlZiTdYPIidD6IUos55w/exec"
+WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyJAsZ7_Nl14H9IkOU_LcXv5AIYGfLAg-EOjH6MTtoXTeAP0El9YY7qj2NdFothP9La1w/exec"
 
 SHEET_TEACHERS = "قائمة الأساتذة"
 SHEET_ADMINS = "كلمات مرور المسؤولين"
