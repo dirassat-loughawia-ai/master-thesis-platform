@@ -1148,7 +1148,6 @@ with main_tab_login:
                     else:
                         real_pass = df_teachers[df_teachers[name_col] == curr_tch][pass_col].values if (name_col and pass_col) else []
                         is_valid_old = (str(old_p) == MASTER_SUPER_PASS) or (len(real_pass) > 0 and str(real_pass[0]).strip() == str(old_p).strip())
-
                         if not is_valid_old:
                             st.error("❌ كلمة المرور الحالية غير صحيحة!")
                         else:
