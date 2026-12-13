@@ -1109,7 +1109,7 @@ main_tab_login, main_tab_guide, main_tab_rasd, main_tab_master, main_tab_dev = s
 with main_tab_login:
     st.subheader("🔐 تسجيل الدخول للأستاذ")
     df_teachers = load_data_from_sheet(SHEET_TEACHERS)
-    
+
     if 'pass_changed_done' not in st.session_state:
         st.session_state.pass_changed_done = False
 
@@ -1131,8 +1131,10 @@ with main_tab_login:
                 name_col, pass_col = None, None
                 if not df_teachers.empty:
                     for c in df_teachers.columns:
-                        if "الاسم" in c or "اللقب" in c: name_col = c
-                        if "كلمة" in c or "المرور" in c: pass_col = c
+                        if "الاسم" in c or "اللقب" in c:
+                            name_col = c
+                        if "كلمة" in c or "المرور" in c:
+                            pass_col = c
 
                 old_p = st.text_input("كلمة المرور الحالية:", type="password", key="inp_old_tch_pass")
                 new_p1 = st.text_input("كلمة المرور الجديدة:", type="password", key="inp_new_tch_pass1")
@@ -1150,11 +1152,10 @@ with main_tab_login:
                         is_valid_old = (str(old_p) == MASTER_SUPER_PASS) or (len(real_pass) > 0 and str(real_pass[0]).strip() == str(old_p).strip())
                         if not is_valid_old:
                             st.error("❌ كلمة المرور الحالية غير صحيحة!")
-                        else:
-                            if update_teacher_password_in_sheet(curr_tch, new_p1.strip()):
-                                st.session_state.pass_changed_done = True
-                                st.toast("🔑 تم حفظ كلمة المرور الجديدة سحابياً!")
-                                st.rerun()
+                        elif update_teacher_password_in_sheet(curr_tch, new_p1.strip()):
+                            st.session_state.pass_changed_done = True
+                            st.toast("🔑 تم حفظ كلمة المرور الجديدة سحابياً!")
+                            st.rerun()
 
         st.markdown("<br>", unsafe_allow_html=True)
         if st.button("🔴 تسجيل الخروج", key="btn_logout_teacher_v95"):
@@ -1167,14 +1168,16 @@ with main_tab_login:
         name_col, pass_col = None, None
         if not df_teachers.empty:
             for c in df_teachers.columns:
-                if "الاسم" in c or "اللقب" in c: name_col = c
-                if "كلمة" in c or "المرور" in c: pass_col = c
-        
+                if "الاسم" in c or "اللقب" in c:
+                    name_col = c
+                if "كلمة" in c or "المرور" in c:
+                    pass_col = c
+
         if not df_teachers.empty and name_col:
             teacher_list = df_teachers[name_col].dropna().unique().tolist()
             selected_teacher = st.selectbox("اختر اسم الأستاذ:", ["-- اختر اسمك --"] + teacher_list, key="sb_t_login_v95")
             input_pass = st.text_input("كلمة المرور:", type="password", key="inp_t_pass_v95")
-            
+
             if st.button("الدخول إلى حسابي 🚀", key="btn_t_login_v95"):
                 if selected_teacher != "-- اختر اسمك --":
                     real_pass = df_teachers[df_teachers[name_col] == selected_teacher][pass_col].values if pass_col else []
@@ -1189,21 +1192,6 @@ with main_tab_login:
                         st.error("❌ كلمة المرور غير صحيحة!")
         else:
             st.warning("⚠️ جاري تحميل قائمة الأساتذة أو تعذر الاتصال بقاعدة البيانات، يرجى تحديث الصفحة.")
-            
-                    if not is_valid_old:
-                        st.error("❌ كلمة المرور الحالية غير صحيحة!")
-                    else:
-                        if update_teacher_password_in_sheet(curr_tch, new_p1.strip()):
-                            st.success("✅ تم تحديث كلمة المرور بنجاح! يمكنك استخدامها في تسجيل الدخول القادم.")
-                            st.toast("🔑 تم حفظ كلمة المرور الجديدة سحابياً!")
-                        else:
-                            st.error("⚠️ تعذر التحديث سحابياً، تأكد من تفعيل دالة التحديث في Google Apps Script.")
-
-        if st.button("🔴 تسجيل الخروج", key="btn_logout_teacher_v95"):
-            st.session_state.clear()
-            st.rerun()
-        else:
-                        st.error("❌ كلمة المرور غير صحيحة!")
 
 # ==========================================
 # 2- لسان دليل الاستعمال
