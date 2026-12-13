@@ -353,7 +353,119 @@ def update_teacher_password_in_sheet(teacher_name, new_password):
         "new_password": str(new_password).strip()
     }
     return send_payload_to_script(payload)
+
+SHEET_SURVEILLANCE = "جدول_المراقبة"
+
+TIME_SLOTS_MAP = {
+    "1": "08:30 - 10:00",
+    "2": "10:15 - 11:45",
+    "3": "12:00 - 13:30"
+}
+
+def parse_teacher_surveillance(df_surv, teacher_name):
+    if df_surv.empty:
+        return []
     
+    # البحث عن عمود اسم الأستاذ ("الحارس" أو "الأستاذ")
+    guard_col = None
+    for c in df_surv.columns:
+        if "حارس" in str(c) or "أستاذ" in str(c) or "استاذ" in str(c):
+            guard_col = c
+            break
+    if not guard_col:
+        return []
+
+    match_rows = df_surv[df_surv[guard_col].astype(str).str.strip() == str(teacher_name).strip()]
+    if match_rows.empty:
+        return []
+
+    row = match_rows.iloc[0]
+    schedule = []
+    
+    for col in df_surv.columns:
+        col_str = str(col).strip()
+        if col_str == guard_col or "رقم" in col_str:
+            continue
+        
+        room_val = str(row[col]).strip()
+        # تجاهل الخلايا الفارغة أو المظللة
+        if not room_val or room_val.lower() in ["nan", "none", "-", "—", "/"]:
+            continue
+        
+        # تنظيف التفاف الأسطر داخل الخلية (مثل: قاعة \n 05 -> قاعة 05)
+        room_clean = " ".join(room_val.split())
+        
+        # استخراج اليوم ورقم الحصة (1 أو 2 أو 3)
+        slot_num = ""
+        day_name = col_str
+        for digit in ["1", "2", "3"]:
+            if col_str.endswith(digit):
+                slot_num = digit
+                day_name = col_str[:-1].strip()
+                break
+        
+        time_range = TIME_SLOTS_MAP.get(slot_num, "توقيت غير محدد")
+        slot_label = f"الحصة {slot_num}" if slot_num else col_str
+        
+        schedule.append({
+            "اليوم": day_name,
+            "الحصة": slot_label,
+            "التوقيت": time_range,
+            "القاعة / المدرج": room_clean
+        })
+    return schedule
+
+def generate_surveillance_pdf(teacher_name, schedule_list):
+    pdf = FPDF(orientation='P', unit='mm', format='A4')
+    pdf.add_page()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    
+    font_path = get_arabic_font()
+    if font_path:
+        pdf.add_font('Amiri', '', font_path, uni=True)
+        pdf.set_font('Amiri', '', 13)
+    else:
+        pdf.set_font('Arial', '', 12)
+
+    # الترويسة الرسمية
+    pdf.cell(0, 8, fix_ar("الجمهورية الجزائرية الديمقراطية الشعبية"), ln=True, align='C')
+    pdf.cell(0, 8, fix_ar("وزارة التعليم العالي والبحث العلمي"), ln=True, align='C')
+    pdf.cell(0, 8, fix_ar("جامعة الشهيد حمه لخضر - الوادي"), ln=True, align='C')
+    pdf.cell(0, 8, fix_ar("كلية الآداب واللغات - قسم اللغة والأدب العربي"), ln=True, align='C')
+    pdf.ln(5)
+    
+    pdf.set_font('Amiri', '', 16) if font_path else pdf.set_font('Arial', 'B', 14)
+    pdf.cell(0, 10, fix_ar("جدول المراقبة الفردي للامتحانات النهائية"), ln=True, align='C')
+    pdf.ln(4)
+
+    pdf.set_font('Amiri', '', 13) if font_path else pdf.set_font('Arial', '', 12)
+    pdf.cell(0, 9, fix_ar(f"الأستاذ(ة) الحارس(ة): {teacher_name}"), ln=True, align='R')
+    pdf.cell(0, 9, fix_ar(f"إجمالي حصص المراقبة المسندة: {len(schedule_list)} حصص"), ln=True, align='R')
+    pdf.ln(4)
+
+    # رأس الجدول (من اليمين إلى اليسار)
+    col_widths = [50, 45, 45, 50] # القاعة | التوقيت | الحصة | اليوم
+    headers = ["القاعة / المدرج", "التوقيت", "الحصة", "اليوم"]
+    
+    pdf.set_fill_color(30, 58, 138)
+    pdf.set_text_color(255, 255, 255)
+    for w, h in zip(col_widths, headers):
+        pdf.cell(w, 10, fix_ar(h), border=1, align='C', fill=True)
+    pdf.ln()
+
+    # صفوف الجدول
+    pdf.set_text_color(0, 0, 0)
+    for item in schedule_list:
+        vals = [item["القاعة / المدرج"], item["التوقيت"], item["الحصة"], item["اليوم"]]
+        for w, v in zip(col_widths, vals):
+            pdf.cell(w, 10, fix_ar(v), border=1, align='C')
+        pdf.ln()
+
+    pdf.ln(8)
+    pdf.set_font('Amiri', '', 11) if font_path else pdf.set_font('Arial', '', 10)
+    pdf.cell(0, 8, fix_ar(f"تاريخ الاستخراج من المنصة: {datetime.now().strftime('%Y/%m/%d - %H:%M')}"), ln=True, align='L')
+
+    return bytes(pdf.output())
 # --- 3. إعداد الخطوط والصور ---
 def setup_arabic_font():
     local_fonts = ["trado.ttf", "Traditional Arabic.ttf", "Traditional-Arabic.ttf", "Amiri-Regular.ttf", "arial.ttf"]
@@ -1095,14 +1207,14 @@ if 'teacher_logged_in' not in st.session_state:
 # ==========================================
 # المستوى الأول للألسنة (الواجهة الرئيسية)
 # ==========================================
-main_tab_login, main_tab_guide, main_tab_rasd, main_tab_master, main_tab_dev = st.tabs([
+main_tab_login, main_tab_guide, main_tab_exam, main_tab_rasd, main_tab_master, main_tab_dev = st.tabs([
     "🔐 الدخول إلى حسابي",
     "📘 دليل الاستعمال",
+    "📅 الامتحان النهائي",
     "📊 مساعد رصد النقاط",
     "🎓 إدارة مذكرة الماستر",
     "💻 البرمجة والتطوير"
 ])
-
 # ==========================================
 # 1- لسان الدخول إلى حسابي
 # ==========================================
@@ -1242,6 +1354,71 @@ with main_tab_guide:
 # ==========================================
 # 3- لسان مساعد رصد النقاط (زر ظاهر ومُعطّل حتى اختيار اسم الأستاذ حصراً)
 # ==========================================
+# ==========================================
+# لسان الامتحان النهائي (جدول مراقبة الأستاذ)
+# ==========================================
+with main_tab_exam:
+    st.markdown("""
+    <div class="card-box" style="text-align: center; border-color: #1e3a8a;">
+        <h2 style="color: #1e3a8a; margin-bottom: 8px;">📅 جدول مراقبة الامتحانات النهائية</h2>
+        <p style="font-size: 1.05rem; color: #334155; margin: 0;">
+            اختر اسمك من القائمة أدناه لمعاينة أيام ومواقيت وقاعات الحراسة المسندة إليك، مع إمكانية تحميل نسختك بصيغة PDF.
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    df_surv = load_data_from_sheet(SHEET_SURVEILLANCE)
+    df_teachers_ex = load_data_from_sheet(SHEET_TEACHERS)
+    
+    # استخراج قائمة الأساتذة من جدول المراقبة أو قائمة الأساتذة
+    teachers_ex_list = []
+    if not df_surv.empty:
+        g_cols = [c for c in df_surv.columns if "حارس" in str(c) or "أستاذ" in str(c) or "استاذ" in str(c)]
+        if g_cols:
+            teachers_ex_list = df_surv[g_cols[0]].dropna().astype(str).str.strip().unique().tolist()
+    if not teachers_ex_list and not df_teachers_ex.empty:
+        t_c = [c for c in df_teachers_ex.columns if "الاسم" in c or "اللقب" in c][0]
+        teachers_ex_list = df_teachers_ex[t_c].dropna().astype(str).str.strip().unique().tolist()
+
+    placeholder_ex = "-- اختر اسم الأستاذ لعرض جدول المراقبة --"
+    ex_options = [placeholder_ex] + teachers_ex_list
+
+    default_ex_idx = 0
+    if st.session_state.teacher_logged_in and st.session_state.current_teacher in ex_options:
+        default_ex_idx = ex_options.index(st.session_state.current_teacher)
+
+    col_e1, col_e_mid, col_e2 = st.columns([1, 2, 1])
+    with col_e_mid:
+        selected_ex_teacher = st.selectbox(
+            "👤 اسم الأستاذ(ة):",
+            options=ex_options,
+            index=default_ex_idx,
+            key="sb_exam_surveillance_teacher"
+        )
+
+    if selected_ex_teacher != placeholder_ex:
+        my_schedule = parse_teacher_surveillance(df_surv, selected_ex_teacher)
+        
+        if my_schedule:
+            st.success(f"📋 الأستاذ(ة) **{selected_ex_teacher}** — إجمالي حصص المراقبة المسندة إليك: **{len(my_schedule)}** حصص.")
+            
+            # عرض الجدول المنسق
+            df_my_sched = pd.DataFrame(my_schedule)
+            df_my_sched.index = range(1, len(df_my_sched) + 1)
+            st.table(df_my_sched)
+
+            # زر تحميل PDF
+            pdf_surv_bytes = generate_surveillance_pdf(selected_ex_teacher, my_schedule)
+            st.download_button(
+                label="🖨️ تحميل جدول مراقبتي الشخصي (PDF)",
+                data=pdf_surv_bytes,
+                file_name=f"جدول_مراقبة_{selected_ex_teacher}.pdf",
+                mime="application/pdf",
+                key="btn_dl_surveillance_pdf"
+            )
+        else:
+            st.info(f"ℹ️ لا توجد حصص مراقبة مسجلة باسم الأستاذ(ة) **{selected_ex_teacher}** في الجدول الحالي.")
+            
 with main_tab_rasd:
     st.markdown("""
     <style>
