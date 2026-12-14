@@ -365,27 +365,34 @@ TIME_SLOTS_MAP = {
     "3": "\u200e12:00 - 13:30\u200e"
 }
 
+import re
+
 def normalize_room_key(room_str):
-    """توحيد صيغة القاعة أو المدرج للمطابقة الدقيقة (مثلاً: قاعة 05 -> قاعة 5، مدرج (أ) -> مدرج أ)"""
+    """استخراج المعرّف الجوهري للقاعة (الرقم المجرد) أو المدرج (الحرف المجرد) لضمان المطابقة 100%"""
     s = str(room_str).strip()
-    s = s.replace("(", "").replace(")", "").replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
-    s = " ".join(s.split())
-    if s.isdigit():
-        return f"قاعة {int(s)}"
-    parts = s.split()
-    if len(parts) == 2 and parts[0] == "قاعة" and parts[1].isdigit():
-        return f"قاعة {int(parts[1])}"
-    return s
+    s = s.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+    # استخراج رقم القاعة إن وجد (مثلاً: 'قاعة 05' أو '05' أو 'ق5' -> '5')
+    nums = re.findall(r'\d+', s)
+    if nums:
+        return str(int(nums[0]))
+    # استخراج حرف المدرج إن وجد (مثلاً: 'مدرج أ' أو 'مدرج (أ)' -> 'مدرج_ا')
+    for letter in ["ا", "ب", "ج", "د", "ه", "و"]:
+        if letter in s and ("مدرج" in s or len(s) <= 3):
+            return f"مدرج_{letter}"
+    return " ".join(s.split())
 
 def build_exams_lookup_dict(df_exams):
-    """بناء قاموس سريع للبحث عن تفاصيل الامتحان بواسطة (اليوم الموحد، رقم الحصة، القاعة الموحدة)"""
+    """بناء قاموس مرن للبحث عن تفاصيل الامتحان بواسطة (اليوم، رقم الحصة، معرّف القاعة)"""
     lookup = {}
     if df_exams.empty:
         return lookup
+    df_exams.columns = [str(c).strip() for c in df_exams.columns]
     for _, r in df_exams.iterrows():
         day_raw = str(r.get("اليوم", "")).strip()
         day_base = day_raw.split()[0] if day_raw else ""
-        slot = str(r.get("الحصة", "")).strip()
+        slot_raw = str(r.get("الحصة", "")).strip()
+        slot_nums = re.findall(r'\d+', slot_raw)
+        slot = slot_nums[0] if slot_nums else slot_raw
         room = normalize_room_key(r.get("القاعة", ""))
         if not day_base or not slot or not room:
             continue
@@ -397,7 +404,6 @@ def build_exams_lookup_dict(df_exams):
             "prof": str(r.get("أستاذ المقياس", "")).strip()
         }
     return lookup
-
 def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
     """استخراج قائمة الأساتذة الحراس في يوم محدد لطباعة جدول متابعة الحراسة اليومي"""
     if df_surv.empty:
@@ -1742,7 +1748,7 @@ with main_tab_exam:
     # ------------------------------------------
     # 2. القسم الثاني: لوحة متابعة رئيس القسم (المتابعة اليومية + سجل المطلعين)
     # ------------------------------------------
-    with exam_sub_admin:
+with exam_sub_admin:
         if "admin_exam_unlocked" not in st.session_state:
             st.session_state.admin_exam_unlocked = False
 
@@ -1759,7 +1765,7 @@ with main_tab_exam:
             df_surv_adm = load_data_from_sheet(SHEET_SURVEILLANCE)
             df_views_adm = load_data_from_sheet(SHEET_SURV_VIEWS)
 
-            st.subheader("📋 1. جدول متابعة الحراسة اليومي (للطباعة والتوقيع)")
+            st.subheader("📋 جدول متابعة الأساتذة المعنيين بالحراسة اليومية")
             col_p, col_d = st.columns(2)
             with col_p:
                 sel_period = st.selectbox("اختر الفترة:", ["الفترة الأولى", "الفترة الثانية"], key="adm_sel_period")
@@ -1783,7 +1789,7 @@ with main_tab_exam:
 
                 daily_print_bytes = generate_daily_followup_html(sel_period, sel_day_tuple[1], daily_guards)
                 st.download_button(
-                    label=f"🖨️ طباعة ورقة متابعة الحراسة ليوم {sel_day_tuple[1]}",
+                    label=f"🖨️ تصدير / طباعة جدول متابعة الحراسة ليوم {sel_day_tuple[1]} (PDF)",
                     data=daily_print_bytes,
                     file_name=f"متابعة_حراسة_{sel_day_tuple[0]}.html",
                     mime="text/html",
@@ -1792,41 +1798,16 @@ with main_tab_exam:
             else:
                 st.warning("لا يوجد أساتذة مسجلون للحراسة في هذا اليوم.")
 
+            # عرض بسيط ومختصر للأساتذة المطلعين على الجداول
             st.markdown("---")
-            st.subheader("👁️ 2. متابعة الأساتذة المطلعين على جداول المراقبة")
-
-            # استخراج قائمة جميع الأساتذة من جدول المراقبة للمقارنة
-            guard_col_adm = next((c for c in df_surv_adm.columns if any(k in str(c) for k in ["حارس", "أستاذ", "استاذ"])), None)
-            all_guards_set = set()
-            if guard_col_adm:
-                all_guards_set = set(df_surv_adm[guard_col_adm].dropna().astype(str).str.strip()) - {"", "nan", "None"}
-
-            viewed_names_set = set()
+            st.subheader("👁️ الأساتذة المطلعون على جدول المراقبة")
             if not df_views_adm.empty:
-                viewed_names_set = set(df_views_adm.iloc[:, 0].dropna().astype(str).str.strip()) - {"", "nan", "None"}
-
-            not_viewed_list = sorted(list(all_guards_set - viewed_names_set))
-
-            m1, m2, m3 = st.columns(3)
-            m1.metric("إجمالي الحراس", len(all_guards_set))
-            m2.metric("اطلعوا على الجدول ✅", len(viewed_names_set))
-            m3.metric("لم يطلعوا بعد ⏳", len(not_viewed_list))
-
-            tab_v1, tab_v2 = st.tabs(["✅ الأساتذة المطلعون (مع التوقيت)", "⏳ الأساتذة الذين لم يطلعوا بعد"])
-            with tab_v1:
-                if not df_views_adm.empty:
-                    st.dataframe(df_views_adm, use_container_width=True)
-                    csv_views = df_views_adm.to_csv(index=False).encode("utf-8-sig")
-                    st.download_button(
-                        label="📥 تحميل قائمة المطلعين (Excel / CSV)",
-                        data=csv_views,
-                        file_name="الأساتذة_المطلعون_على_المراقبة.csv",
-                        mime="text/csv",
-                        key="btn_dl_views_csv"
-                    )
-                else:
-                    st.info("لم يقم أي أستاذ بتأكيد الاطلاع حتى الآن.")
-
+                viewed_list = df_views_adm.iloc[:, 0].dropna().astype(str).str.strip().tolist()
+                viewed_list = [v for v in viewed_list if v and v.lower() not in ["nan", "none"]]
+                st.write(f"**العدد الإجمالي للمطلعين:** {len(viewed_list)} أستاذاً")
+                st.write(" • ".join(viewed_list))
+            else:
+                st.info("لم يقم أي أستاذ بتأكيد الاطلاع حتى الآن.")
             with tab_v2:
                 if not_viewed_list:
                     df_not_v = pd.DataFrame({"اسم الأستاذ(ة)": not_viewed_list})
