@@ -397,7 +397,7 @@ def normalize_room_key(room_str):
 
 
 def build_exams_lookup_dict(df_exams):
-    """بناء قاموس مرن للبحث عن تفاصيل الامتحان مع التعرف التلقائي على أسماء الأعمدة وصيغ الحصص"""
+    """بناء قاموس مرن للبحث عن تفاصيل الامتحان مع ضمان التقاط عمود الفوج بكل صيغه"""
     lookup = {}
     if df_exams.empty:
         return lookup
@@ -405,21 +405,36 @@ def build_exams_lookup_dict(df_exams):
     df_exams = df_exams.copy()
     df_exams.columns = [str(c).strip() for c in df_exams.columns]
 
-    # تحديد أسماء الأعمدة بمرونة مهما اختلفت الهمزات أو الصياغة
-    def find_col(keywords):
+    def find_col(keywords, exact_fallbacks=None):
         for c in df_exams.columns:
-            c_norm = c.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ة", "ه")
+            c_norm = c.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ة", "ه").lower()
             if any(k in c_norm for k in keywords):
                 return c
+        if exact_fallbacks:
+            for c in df_exams.columns:
+                if c.strip().lower() in exact_fallbacks:
+                    return c
         return None
 
     col_day = find_col(["يوم"]) or "اليوم"
     col_slot = find_col(["حصه", "توقيت", "فتره"]) or "الحصة"
     col_room = find_col(["قاعه", "مدرج", "مكان"]) or "القاعة"
     col_level = find_col(["مستوي", "تخصص", "سنه"])
-    col_group = find_col(["فوج", "مجموعه"])
+    # توسيع كلمات البحث لعمود الفوج ليشمل كل الصيغ المحتملة
+    col_group = find_col(["فوج", "افواج", "مجموعه", "مجموعات", "group", "groupe"], exact_fallbacks=["ف", "g", "gr"])
     col_subj = find_col(["مقياس", "ماده"])
     col_prof = find_col(["استاذ", "مسؤول"])
+
+    def clean_cell_val(val):
+        if pd.isna(val):
+            return "—"
+        s = str(val).strip()
+        if not s or s.lower() in ["nan", "none", ""]:
+            return "—"
+        # إزالة .0 إذا قرأ الإكسل رقم الفوج كعدد عشري مثل 1.0 -> 1
+        if s.endswith(".0"):
+            s = s[:-2]
+        return s
 
     for _, r in df_exams.iterrows():
         day_raw = str(r.get(col_day, "")).strip()
@@ -444,14 +459,13 @@ def build_exams_lookup_dict(df_exams):
 
         key = (normalize_ar_day(day_base), slot, room)
         lookup[key] = {
-            "level": str(r.get(col_level, "—")).strip() if col_level and pd.notna(r.get(col_level)) else "—",
-            "group": str(r.get(col_group, "—")).strip() if col_group and pd.notna(r.get(col_group)) else "—",
-            "subject": str(r.get(col_subj, "—")).strip() if col_subj and pd.notna(r.get(col_subj)) else "—",
-            "prof": str(r.get(col_prof, "—")).strip() if col_prof and pd.notna(r.get(col_prof)) else "—"
+            "level": clean_cell_val(r.get(col_level)) if col_level else "—",
+            "group": clean_cell_val(r.get(col_group)) if col_group else "—",
+            "subject": clean_cell_val(r.get(col_subj)) if col_subj else "—",
+            "prof": clean_cell_val(r.get(col_prof)) if col_prof else "—"
         }
 
     return lookup
-
 def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
     """استخراج قائمة الأساتذة الحراس ليوم محدد بدون الخلط مع سنة 2027"""
     if df_surv.empty:
