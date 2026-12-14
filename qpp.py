@@ -405,21 +405,21 @@ def build_exams_lookup_dict(df_exams):
         }
     return lookup
 def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
-    """استخراج قائمة الأساتذة الحراس في يوم محدد لطباعة جدول متابعة الحراسة اليومي"""
+    """استخراج قائمة الأساتذة الحراس في يوم محدد مع إصلاح التعرف على الفترة الأولى والثانية"""
     if df_surv.empty:
         return []
     guard_col = None
     period_col = None
     for c in df_surv.columns:
         c_str = str(c).strip()
-        if "حارس" in c_str or "أستاذ" in c_str or "استاذ" in c_str:
+        if any(k in c_str for k in ["حارس", "أستاذ", "استاذ", "الاسم"]):
             guard_col = c
-        if "فترة" in c_str or "أسبوع" in c_str or "اسبوع" in c_str:
+        if any(k in c_str for k in ["فترة", "أسبوع", "اسبوع", "دورة"]):
             period_col = c
     if not period_col and len(df_surv.columns) > 2:
         period_col = df_surv.columns[-1]
     if not guard_col:
-        return []
+        guard_col = df_surv.columns[0]
 
     norm_target_day = normalize_ar_day(target_day_base)
     daily_list = []
@@ -429,9 +429,16 @@ def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
         if not t_name or t_name.lower() in ["nan", "none"]:
             continue
 
+        # التعرف الدقيق على الفترة (1 أو 2)
         raw_p = str(row[period_col]).strip() if (period_col and pd.notna(row[period_col])) else ""
-        is_p2 = ("ثاني" in raw_p or "الثانية" in raw_p or "2" in raw_p)
-        row_p_num = "2" if is_p2 else "1"
+        raw_p_norm = raw_p.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+        if any(k in raw_p_norm for k in ["ثاني", "2", "الثانية"]):
+            row_p_num = "2"
+        elif any(k in raw_p_norm for k in ["اول", "1", "الاولى"]):
+            row_p_num = "1"
+        else:
+            row_p_num = "1"
+
         if row_p_num != str(target_period_num):
             continue
 
@@ -456,20 +463,35 @@ def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
             })
     return daily_list
 
-def generate_daily_followup_html(period_label, full_date_label, daily_list):
-    """توليد نسخة قابلة للطباعة لجدول متابعة الحراسة اليومي للإدارة"""
+
+def generate_daily_followup_html(period_label, full_date_label, daily_list, slot_filter="جميع الحصص"):
+    """توليد نسخة قابلة للطباعة (PDF) لجدول متابعة الحراسة اليومي حسب الحصة المختارة"""
+    if slot_filter == "الحصة 1":
+        cols_to_show = [("الحصة 1", "الحصة 1<br>\u200e08:30 - 10:00\u200e")]
+    elif slot_filter == "الحصة 2":
+        cols_to_show = [("الحصة 2", "الحصة 2<br>\u200e10:15 - 11:45\u200e")]
+    elif slot_filter == "الحصة 3":
+        cols_to_show = [("الحصة 3", "الحصة 3<br>\u200e12:00 - 13:30\u200e")]
+    else:
+        cols_to_show = [
+            ("الحصة 1", "الحصة 1<br>\u200e08:30 - 10:00\u200e"),
+            ("الحصة 2", "الحصة 2<br>\u200e10:15 - 11:45\u200e"),
+            ("الحصة 3", "الحصة 3<br>\u200e12:00 - 13:30\u200e")
+        ]
+
+    dynamic_th = "".join([f"<th>{lbl}</th>" for _, lbl in cols_to_show])
     rows_html = ""
     for idx, item in enumerate(daily_list, start=1):
+        dynamic_td = "".join([f"<td>{item[col_key]}</td>" for col_key, _ in cols_to_show])
         rows_html += f"""
         <tr>
             <td>{idx}</td>
             <td style="text-align:right; font-weight:bold;">{item['الأستاذ الحارس']}</td>
-            <td>{item['الحصة 1']}</td>
-            <td>{item['الحصة 2']}</td>
-            <td>{item['الحصة 3']}</td>
-            <td style="width:18%;"></td>
+            {dynamic_td}
+            <td style="width:20%;"></td>
         </tr>
         """
+
     html = f"""
     <!DOCTYPE html>
     <html lang="ar" dir="rtl">
@@ -497,16 +519,14 @@ def generate_daily_followup_html(period_label, full_date_label, daily_list):
             <h4>كلية الآداب واللغات - قسم اللغة والأدب العربي</h4>
         </div>
         <div class="title">ورقة متابعة وحضور الأساتذة الحراس للامتحانات النهائية</div>
-        <div class="sub">{period_label} — اليوم والتاريخ: {full_date_label} (العدد: {len(daily_list)} أستاذاً)</div>
+        <div class="sub">{period_label} — اليوم: {full_date_label} — التصفية: {slot_filter} (العدد: {len(daily_list)})</div>
         <table>
             <thead>
                 <tr>
                     <th style="width:6%;">الرقم</th>
                     <th style="width:28%;">اسم الأستاذ(ة) الحارس(ة)</th>
-                    <th style="width:16%;">الحصة 1<br>\u200e08:30 - 10:00\u200e</th>
-                    <th style="width:16%;">الحصة 2<br>\u200e10:15 - 11:45\u200e</th>
-                    <th style="width:16%;">الحصة 3<br>\u200e12:00 - 13:30\u200e</th>
-                    <th style="width:18%;">التوقيع / ملاحظة</th>
+                    {dynamic_th}
+                    <th style="width:20%;">التوقيع / ملاحظة</th>
                 </tr>
             </thead>
             <tbody>{rows_html}</tbody>
@@ -1765,50 +1785,93 @@ with exam_sub_admin:
             df_surv_adm = load_data_from_sheet(SHEET_SURVEILLANCE)
             df_views_adm = load_data_from_sheet(SHEET_SURV_VIEWS)
 
-            st.subheader("📋 جدول متابعة الأساتذة المعنيين بالحراسة اليومية")
-            col_p, col_d = st.columns(2)
-            with col_p:
-                sel_period = st.selectbox("اختر الفترة:", ["الفترة الأولى", "الفترة الثانية"], key="adm_sel_period")
-            with col_d:
-                days_opts = PERIOD_1_DAYS if sel_period == "الفترة الأولى" else PERIOD_2_DAYS
-                sel_day_tuple = st.selectbox(
-                    "اختر اليوم والتاريخ:",
-                    days_opts,
-                    format_func=lambda x: x[1],
-                    key="adm_sel_day"
-                )
+            adm_tab_daily, adm_tab_viewed = st.tabs([
+                "📋 جدول متابعة الحراسة اليومي",
+                "👁️ الأساتذة المطلعون على الجداول"
+            ])
 
-            p_num = "1" if sel_period == "الفترة الأولى" else "2"
-            daily_guards = get_daily_invigilators_report(df_surv_adm, p_num, sel_day_tuple[0])
+            # --------------------------------------------------
+            # اللسان المستقل 1: متابعة الحراسة اليومية مع الفلاتر الكاملة
+            # --------------------------------------------------
+            with adm_tab_daily:
+                col_f1, col_f2 = st.columns(2)
+                with col_f1:
+                    sel_period = st.selectbox("1️⃣ اختر الفترة:", ["الفترة الأولى", "الفترة الثانية"], key="adm_sel_period")
+                with col_f2:
+                    days_opts = PERIOD_1_DAYS if sel_period == "الفترة الأولى" else PERIOD_2_DAYS
+                    sel_day_tuple = st.selectbox(
+                        "2️⃣ اختر اليوم والتاريخ:",
+                        days_opts,
+                        format_func=lambda x: x[1],
+                        key="adm_sel_day"
+                    )
 
-            if daily_guards:
-                st.write(f"**عدد الأساتذة المعنيين بالحراسة يوم {sel_day_tuple[1]}:** {len(daily_guards)} أستاذاً")
-                df_daily_show = pd.DataFrame(daily_guards)
-                df_daily_show.index = range(1, len(df_daily_show) + 1)
-                st.dataframe(df_daily_show, use_container_width=True)
+                p_num = "1" if sel_period == "الفترة الأولى" else "2"
+                raw_daily_guards = get_daily_invigilators_report(df_surv_adm, p_num, sel_day_tuple[0])
 
-                daily_print_bytes = generate_daily_followup_html(sel_period, sel_day_tuple[1], daily_guards)
-                st.download_button(
-                    label=f"🖨️ تصدير / طباعة جدول متابعة الحراسة ليوم {sel_day_tuple[1]} (PDF)",
-                    data=daily_print_bytes,
-                    file_name=f"متابعة_حراسة_{sel_day_tuple[0]}.html",
-                    mime="text/html",
-                    key="btn_dl_daily_followup"
-                )
-            else:
-                st.warning("لا يوجد أساتذة مسجلون للحراسة في هذا اليوم.")
+                col_f3, col_f4 = st.columns(2)
+                with col_f3:
+                    sel_slot = st.selectbox(
+                        "3️⃣ اختر الحصة:",
+                        ["جميع الحصص", "الحصة 1", "الحصة 2", "الحصة 3"],
+                        key="adm_sel_slot"
+                    )
+                with col_f4:
+                    avail_teachers = ["جميع الأساتذة"] + sorted([g["الأستاذ الحارس"] for g in raw_daily_guards])
+                    sel_teacher_adm = st.selectbox(
+                        "4️⃣ اختر الأستاذ:",
+                        avail_teachers,
+                        key="adm_sel_teacher"
+                    )
 
-            # عرض بسيط ومختصر للأساتذة المطلعين على الجداول
-            st.markdown("---")
-            st.subheader("👁️ الأساتذة المطلعون على جدول المراقبة")
-            if not df_views_adm.empty:
-                viewed_list = df_views_adm.iloc[:, 0].dropna().astype(str).str.strip().tolist()
-                viewed_list = [v for v in viewed_list if v and v.lower() not in ["nan", "none"]]
-                st.write(f"**العدد الإجمالي للمطلعين:** {len(viewed_list)} أستاذاً")
-                st.write(" • ".join(viewed_list))
-            else:
-                st.info("لم يقم أي أستاذ بتأكيد الاطلاع حتى الآن.")
-                            
+                # تطبيق تصفية الحصة والأستاذ
+                filtered_guards = []
+                for g in raw_daily_guards:
+                    if sel_teacher_adm != "جميع الأساتذة" and g["الأستاذ الحارس"] != sel_teacher_adm:
+                        continue
+                    if sel_slot == "الحصة 1" and g["الحصة 1"] == "—":
+                        continue
+                    if sel_slot == "الحصة 2" and g["الحصة 2"] == "—":
+                        continue
+                    if sel_slot == "الحصة 3" and g["الحصة 3"] == "—":
+                        continue
+                    filtered_guards.append(g)
+
+                if filtered_guards:
+                    st.success(f"**عدد الأساتذة المطابقين للتصفية ({sel_period} - {sel_day_tuple[1]}):** {len(filtered_guards)} أستاذاً")
+                    df_daily_show = pd.DataFrame(filtered_guards)
+
+                    # إظهار العمود الخاص بالحصة المختارة فقط إذا تم تحديد حصة واحدة
+                    if sel_slot in ["الحصة 1", "الحصة 2", "الحصة 3"]:
+                        df_daily_show = df_daily_show[["الأستاذ الحارس", sel_slot]]
+
+                    df_daily_show.index = range(1, len(df_daily_show) + 1)
+                    st.dataframe(df_daily_show, use_container_width=True)
+
+                    daily_print_bytes = generate_daily_followup_html(sel_period, sel_day_tuple[1], filtered_guards, sel_slot)
+                    st.download_button(
+                        label=f"🖨️ تصدير / طباعة ورقة المتابعة (PDF)",
+                        data=daily_print_bytes,
+                        file_name=f"متابعة_حراسة_{sel_day_tuple[0]}_{sel_slot.replace(' ', '_')}.html",
+                        mime="text/html",
+                        key="btn_dl_daily_followup"
+                    )
+                else:
+                    st.warning("لا يوجد أساتذة حراس مطابقون للخيارات المحددة في هذا اليوم.")
+
+            # --------------------------------------------------
+            # اللسان المستقل 2: عرض بسيط للأساتذة المطلعين
+            # --------------------------------------------------
+            with adm_tab_viewed:
+                if not df_views_adm.empty:
+                    viewed_list = df_views_adm.iloc[:, 0].dropna().astype(str).str.strip().tolist()
+                    viewed_list = [v for v in viewed_list if v and v.lower() not in ["nan", "none"]]
+                    st.info(f"👁️ **إجمالي الأساتذة الذين أكدوا الاطلاع على جداولهم:** {len(viewed_list)} أستاذاً")
+                    df_simple_v = pd.DataFrame({"اسم الأستاذ(ة)": viewed_list})
+                    df_simple_v.index = range(1, len(df_simple_v) + 1)
+                    st.dataframe(df_simple_v, use_container_width=True)
+                else:
+                    st.info("لم يقم أي أستاذ بتأكيد الاطلاع على الجدول حتى الآن.")                            
 with main_tab_rasd:
     st.markdown("""
     <style>
