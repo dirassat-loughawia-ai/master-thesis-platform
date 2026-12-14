@@ -537,6 +537,164 @@ def generate_daily_followup_html(period_label, full_date_label, daily_list, slot
     </html>
     """
     return html.encode("utf-8")
+
+def get_room_sort_key(room_str):
+    """مفتاح ترتيب ذكي: المدرجات أولاً (أ، ب، ج، د...) ثم القاعات مرتبة رقمياً (5، 6، 7...)"""
+    s = str(room_str).strip()
+    if not s or s == "—":
+        return (2, 9999, s)
+    s_norm = s.replace("(", "").replace(")", "").replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+    # 1. المدرجات أولاً
+    if "مدرج" in s_norm:
+        letters_order = {"ا": 1, "ب": 2, "ج": 3, "د": 4, "ه": 5, "و": 6}
+        for ch, rank in letters_order.items():
+            if ch in s_norm.replace("مدرج", ""):
+                return (0, rank, s)
+        return (0, 99, s)
+    # 2. القاعات مرتبة رقمياً
+    nums = re.findall(r'\d+', s_norm)
+    if nums:
+        return (1, int(nums[0]), s)
+    return (1, 999, s)
+
+
+def sort_daily_guards_by_venue(daily_list, slot_filter="جميع الحصص"):
+    """ترتيب قائمة الحراس حسب المكان: المدرجات أولاً ثم القاعات مرتبة تصاعدياً"""
+    def row_sort_key(item):
+        if slot_filter in ["الحصة 1", "الحصة 2", "الحصة 3"]:
+            return (get_room_sort_key(item[slot_filter]), item["الأستاذ الحارس"])
+        # في حالة عرض جميع الحصص، نرتب حسب أول حصة يشغلها الأستاذ في اليوم
+        for s_col in ["الحصة 1", "الحصة 2", "الحصة 3"]:
+            if item[s_col] != "—":
+                return (get_room_sort_key(item[s_col]), item["الأستاذ الحارس"])
+        return ((2, 9999, "—"), item["الأستاذ الحارس"])
+
+    return sorted(daily_list, key=row_sort_key)
+
+
+def build_answer_sheets_handover_report(raw_daily_guards, target_day_base, slot_digit, exams_lookup):
+    """بناء بيانات محضر استلام أوراق الإجابة مع دمج حراس المدرجات واستيراد بيانات الامتحان"""
+    slot_col = f"الحصة {slot_digit}"
+    day_clean = str(target_day_base).strip().split()[0]
+    day_norm = normalize_ar_day(day_clean)
+
+    # تجميع الحراس حسب المكان (القاعة أو المدرج)
+    venue_groups = {}
+    for g in raw_daily_guards:
+        room_val = g.get(slot_col, "—")
+        if not room_val or room_val == "—":
+            continue
+        r_key = normalize_room_key(room_val)
+        if r_key not in venue_groups:
+            venue_groups[r_key] = {
+                "display_room": room_val,
+                "guards": []
+            }
+        if g["الأستاذ الحارس"] not in venue_groups[r_key]["guards"]:
+            venue_groups[r_key]["guards"].append(g["الأستاذ الحارس"])
+
+    # ترتيب الأماكن: المدرجات أولاً ثم القاعات مرتبة
+    sorted_keys = sorted(venue_groups.keys(), key=lambda k: get_room_sort_key(venue_groups[k]["display_room"]))
+
+    handover_rows = []
+    for r_key in sorted_keys:
+        grp = venue_groups[r_key]
+        disp_room = grp["display_room"]
+        guards_list = grp["guards"]
+
+        # دمج أسماء حراس المدرجات بفاصلة منقوطة، وإبقاء حارس القاعة منفرداً
+        guards_formatted = " ؛ ".join(guards_list)
+
+        # استيراد بيانات الامتحان من ورقة بيانات_الامتحانات
+        exam_info = exams_lookup.get((day_norm, str(slot_digit), r_key), {})
+
+        handover_rows.append({
+            "المدرج / القاعة": disp_room,
+            "المستوى والتخصص": exam_info.get("level", "—"),
+            "الفوج": exam_info.get("group", "—"),
+            "المقياس": exam_info.get("subject", "—"),
+            "أستاذ المقياس": exam_info.get("prof", "—"),
+            "الأساتذة الحراس": guards_formatted
+        })
+
+    return handover_rows
+
+
+def generate_handover_printable_html(period_label, full_date_label, slot_label, handover_rows):
+    """توليد نسخة قابلة للطباعة (PDF) لمحضر استلام أوراق الإجابة"""
+    time_map = {
+        "الحصة 1": "\u200e08:30 - 10:00\u200e",
+        "الحصة 2": "\u200e10:15 - 11:45\u200e",
+        "الحصة 3": "\u200e12:00 - 13:30\u200e"
+    }
+    slot_time = time_map.get(slot_label, "")
+
+    rows_html = ""
+    for idx, r in enumerate(handover_rows, start=1):
+        rows_html += f"""
+        <tr>
+            <td>{idx}</td>
+            <td style="font-weight:bold;">{r['المدرج / القاعة']}</td>
+            <td>{r['المستوى والتخصص']}</td>
+            <td>{r['الفوج']}</td>
+            <td style="font-weight:bold;">{r['المقياس']}</td>
+            <td>{r['أستاذ المقياس']}</td>
+            <td style="text-align:right; line-height:1.6;">{r['الأساتذة الحراس']}</td>
+            <td style="width:13%;"></td>
+        </tr>
+        """
+
+    html = f"""
+    <!DOCTYPE html>
+    <html lang="ar" dir="rtl">
+    <head>
+        <meta charset="UTF-8">
+        <title>محضر استلام أوراق الإجابة - {full_date_label}</title>
+        <style>
+            @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap');
+            body {{ font-family: 'Amiri', Arial, sans-serif; padding: 18px; direction: rtl; color: #000; }}
+            .header {{ text-align: center; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 12px; }}
+            .header h3, .header h4 {{ margin: 2px 0; }}
+            .title {{ text-align: center; font-size: 20px; font-weight: bold; margin: 8px 0; text-decoration: underline; }}
+            .sub {{ text-align: center; font-size: 15px; margin-bottom: 14px; font-weight: bold; }}
+            table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
+            th, td {{ border: 1px solid #000; padding: 7px 6px; text-align: center; }}
+            th {{ background-color: #e2e8f0; }}
+            .sign {{ margin-top: 25px; display: flex; justify-content: space-between; padding: 0 40px; font-weight: bold; font-size: 15px; }}
+        </style>
+    </head>
+    <body>
+        <div class="header">
+            <h4>الجمهورية الجزائرية الديمقراطية الشعبية</h4>
+            <h4>وزارة التعليم العالي والبحث العلمي</h4>
+            <h3>جامعة الشهيد حمه لخضر - الوادي</h3>
+            <h4>كلية الآداب واللغات - قسم اللغة والأدب العربي</h4>
+        </div>
+        <div class="title">محضر استلام أوراق الإجابة للامتحانات النهائية</div>
+        <div class="sub">{period_label} — اليوم: {full_date_label} — {slot_label} ({slot_time})</div>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:4%;">الرقم</th>
+                    <th style="width:10%;">المدرج / القاعة</th>
+                    <th style="width:18%;">المستوى والتخصص</th>
+                    <th style="width:7%;">الفوج</th>
+                    <th style="width:15%;">المقياس</th>
+                    <th style="width:12%;">أستاذ المقياس</th>
+                    <th style="width:21%;">الأساتذة الحراس</th>
+                    <th style="width:13%;">التوقيع / عدد الأوراق</th>
+                </tr>
+            </thead>
+            <tbody>{rows_html}</tbody>
+        </table>
+        <div class="sign">
+            <span>لجنة متابعة الامتحانات</span>
+            <span>رئيس القسم</span>
+        </div>
+    </body>
+    </html>
+    """
+    return html.encode("utf-8")
 # ملاحظة: أضفنا علامة الاتجاه LRM (\u200e) لمنع انعكاس الأرقام في المتصفح العربي
 TIME_SLOTS_MAP = {
     "1": "\u200e08:00 - 09:30\u200e",
@@ -1785,12 +1943,18 @@ with exam_sub_admin:
         else:
             df_surv_adm = load_data_from_sheet(SHEET_SURVEILLANCE)
             df_views_adm = load_data_from_sheet(SHEET_SURV_VIEWS)
+            df_exams_adm = load_data_from_sheet(SHEET_EXAMS_INFO)
+            exams_lookup_adm = build_exams_lookup_dict(df_exams_adm)
 
-            adm_tab_daily, adm_tab_viewed = st.tabs([
-                "📋 جدول متابعة الحراسة اليومي",
+            adm_tab_daily, adm_tab_handover, adm_tab_viewed = st.tabs([
+                "📋 محضر متابعة الحراسة اليومي",
+                "📄 محضر استلام أوراق الإجابة",
                 "👁️ الأساتذة المطلعون على الجداول"
             ])
 
+            # --------------------------------------------------
+            # اللسان 1: محضر متابعة الحراسة اليومي (مرتب: المدرجات ثم القاعات)
+            # --------------------------------------------------
             with adm_tab_daily:
                 col_f1, col_f2 = st.columns(2)
                 with col_f1:
@@ -1849,8 +2013,11 @@ with exam_sub_admin:
                         continue
                     filtered_guards.append(g)
 
+                # تطبيق الترتيب: المدرجات أولاً ثم القاعات مرتبة
+                filtered_guards = sort_daily_guards_by_venue(filtered_guards, sel_slot)
+
                 if filtered_guards:
-                    st.success(f"**عدد الأساتذة المطابقين للتصفية ({sel_period} - {sel_day_tuple[1]}):** {len(filtered_guards)} أستاذاً")
+                    st.success(f"**عدد الأساتذة المطابقين ({sel_period} - {sel_day_tuple[1]}):** {len(filtered_guards)} أستاذاً")
                     df_daily_show = pd.DataFrame(filtered_guards)
 
                     if sel_slot in ["الحصة 1", "الحصة 2", "الحصة 3"]:
@@ -1861,7 +2028,7 @@ with exam_sub_admin:
 
                     daily_print_bytes = generate_daily_followup_html(sel_period, sel_day_tuple[1], filtered_guards, sel_slot)
                     st.download_button(
-                        label="🖨️ تصدير / طباعة ورقة المتابعة (PDF)",
+                        label="🖨️ تصدير / طباعة محضر متابعة الحراسة (PDF)",
                         data=daily_print_bytes,
                         file_name=f"متابعة_حراسة_{sel_day_tuple[0]}_{sel_slot.replace(' ', '_')}.html",
                         mime="text/html",
@@ -1870,6 +2037,77 @@ with exam_sub_admin:
                 else:
                     st.warning("لا يوجد أساتذة حراس مطابقون للخيارات المحددة في هذا اليوم.")
 
+            # --------------------------------------------------
+            # اللسان 2: محضر استلام أوراق الإجابة (مدرجات مدمجة + بيانات الامتحان)
+            # --------------------------------------------------
+            with adm_tab_handover:
+                col_h1, col_h2, col_h3 = st.columns(3)
+                with col_h1:
+                    ho_period = st.selectbox("1️⃣ اختر الفترة:", ["الفترة الأولى", "الفترة الثانية"], key="ho_sel_period")
+                with col_h2:
+                    if ho_period == "الفترة الأولى":
+                        ho_days_opts = [
+                            ("الأحد", "الأحد 03 جانفي 2027م"),
+                            ("الاثنين", "الاثنين 04 جانفي 2027م"),
+                            ("الثلاثاء", "الثلاثاء 05 جانفي 2027م"),
+                            ("الأربعاء", "الأربعاء 06 جانفي 2027م")
+                        ]
+                    else:
+                        ho_days_opts = [
+                            ("الخميس", "الخميس 07 جانفي 2027م"),
+                            ("السبت", "السبت 09 جانفي 2027م"),
+                            ("الأحد", "الأحد 10 جانفي 2027م"),
+                            ("الاثنين", "الاثنين 11 جانفي 2027م"),
+                            ("الأربعاء", "الأربعاء 13 جانفي 2027م")
+                        ]
+                    ho_day_tuple = st.selectbox(
+                        "2️⃣ اختر اليوم والتاريخ:",
+                        ho_days_opts,
+                        format_func=lambda x: x[1],
+                        key="ho_sel_day"
+                    )
+                with col_h3:
+                    ho_slot = st.selectbox(
+                        "3️⃣ اختر الحصة:",
+                        ["الحصة 1", "الحصة 2", "الحصة 3"],
+                        key="ho_sel_slot"
+                    )
+
+                ho_p_num = "1" if ho_period == "الفترة الأولى" else "2"
+                ho_slot_digit = ho_slot.split()[-1]
+                ho_raw_guards = get_daily_invigilators_report(df_surv_adm, ho_p_num, ho_day_tuple[0])
+                handover_data = build_answer_sheets_handover_report(
+                    ho_raw_guards,
+                    ho_day_tuple[0],
+                    ho_slot_digit,
+                    exams_lookup_adm
+                )
+
+                if handover_data:
+                    st.success(f"📄 **محضر استلام أوراق الإجابة — {ho_day_tuple[1]} ({ho_slot})** | عدد المدرجات والقاعات: **{len(handover_data)}**")
+                    df_ho_show = pd.DataFrame(handover_data)
+                    df_ho_show.index = range(1, len(df_ho_show) + 1)
+                    st.dataframe(df_ho_show, use_container_width=True)
+
+                    ho_print_bytes = generate_handover_printable_html(
+                        ho_period,
+                        ho_day_tuple[1],
+                        ho_slot,
+                        handover_data
+                    )
+                    st.download_button(
+                        label="🖨️ تصدير / طباعة محضر استلام أوراق الإجابة (PDF)",
+                        data=ho_print_bytes,
+                        file_name=f"محضر_استلام_أوراق_{ho_day_tuple[0]}_{ho_slot.replace(' ', '_')}.html",
+                        mime="text/html",
+                        key="btn_dl_handover_html"
+                    )
+                else:
+                    st.info("لا توجد امتحانات أو قاعات مبرمجة في هذه الحصة.")
+
+            # --------------------------------------------------
+            # اللسان 3: عرض بسيط للأساتذة المطلعين على الجداول
+            # --------------------------------------------------
             with adm_tab_viewed:
                 if not df_views_adm.empty:
                     viewed_list = df_views_adm.iloc[:, 0].dropna().astype(str).str.strip().tolist()
