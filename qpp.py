@@ -356,7 +356,160 @@ def update_teacher_password_in_sheet(teacher_name, new_password):
 
 SHEET_SURVEILLANCE = "جدول_المراقبة"
 SHEET_SURV_VIEWS = "الاطلاع_على_المراقبة"
+SHEET_EXAMS_INFO = "بيانات_الامتحانات"
+ADMIN_EXAM_PASS = "admin2027"  # كلمة مرور رئيس القسم لفتح لوحة المتابعة
 
+TIME_SLOTS_MAP = {
+    "1": "\u200e08:30 - 10:00\u200e",
+    "2": "\u200e10:15 - 11:45\u200e",
+    "3": "\u200e12:00 - 13:30\u200e"
+}
+
+def normalize_room_key(room_str):
+    """توحيد صيغة القاعة أو المدرج للمطابقة الدقيقة (مثلاً: قاعة 05 -> قاعة 5، مدرج (أ) -> مدرج أ)"""
+    s = str(room_str).strip()
+    s = s.replace("(", "").replace(")", "").replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+    s = " ".join(s.split())
+    if s.isdigit():
+        return f"قاعة {int(s)}"
+    parts = s.split()
+    if len(parts) == 2 and parts[0] == "قاعة" and parts[1].isdigit():
+        return f"قاعة {int(parts[1])}"
+    return s
+
+def build_exams_lookup_dict(df_exams):
+    """بناء قاموس سريع للبحث عن تفاصيل الامتحان بواسطة (اليوم الموحد، رقم الحصة، القاعة الموحدة)"""
+    lookup = {}
+    if df_exams.empty:
+        return lookup
+    for _, r in df_exams.iterrows():
+        day_raw = str(r.get("اليوم", "")).strip()
+        day_base = day_raw.split()[0] if day_raw else ""
+        slot = str(r.get("الحصة", "")).strip()
+        room = normalize_room_key(r.get("القاعة", ""))
+        if not day_base or not slot or not room:
+            continue
+        key = (normalize_ar_day(day_base), slot, room)
+        lookup[key] = {
+            "level": str(r.get("المستوى والتخصص", "")).strip(),
+            "group": str(r.get("الفوج", "")).strip(),
+            "subject": str(r.get("المقياس", "")).strip(),
+            "prof": str(r.get("أستاذ المقياس", "")).strip()
+        }
+    return lookup
+
+def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
+    """استخراج قائمة الأساتذة الحراس في يوم محدد لطباعة جدول متابعة الحراسة اليومي"""
+    if df_surv.empty:
+        return []
+    guard_col = None
+    period_col = None
+    for c in df_surv.columns:
+        c_str = str(c).strip()
+        if "حارس" in c_str or "أستاذ" in c_str or "استاذ" in c_str:
+            guard_col = c
+        if "فترة" in c_str or "أسبوع" in c_str or "اسبوع" in c_str:
+            period_col = c
+    if not period_col and len(df_surv.columns) > 2:
+        period_col = df_surv.columns[-1]
+    if not guard_col:
+        return []
+
+    norm_target_day = normalize_ar_day(target_day_base)
+    daily_list = []
+
+    for _, row in df_surv.iterrows():
+        t_name = str(row[guard_col]).strip() if pd.notna(row[guard_col]) else ""
+        if not t_name or t_name.lower() in ["nan", "none"]:
+            continue
+
+        raw_p = str(row[period_col]).strip() if (period_col and pd.notna(row[period_col])) else ""
+        is_p2 = ("ثاني" in raw_p or "الثانية" in raw_p or "2" in raw_p)
+        row_p_num = "2" if is_p2 else "1"
+        if row_p_num != str(target_period_num):
+            continue
+
+        slots_rooms = {"1": "—", "2": "—", "3": "—"}
+        has_duty = False
+        for col in df_surv.columns:
+            col_str = str(col).strip()
+            for d in ["1", "2", "3"]:
+                if col_str.endswith(d):
+                    day_part = normalize_ar_day(col_str[:-1].strip())
+                    if day_part == norm_target_day:
+                        val = str(row[col]).strip() if pd.notna(row[col]) else ""
+                        if val and val.lower() not in ["nan", "none", "-", "—", "/"]:
+                            slots_rooms[d] = " ".join(val.split())
+                            has_duty = True
+        if has_duty:
+            daily_list.append({
+                "الأستاذ الحارس": t_name,
+                "الحصة 1": slots_rooms["1"],
+                "الحصة 2": slots_rooms["2"],
+                "الحصة 3": slots_rooms["3"]
+            })
+    return daily_list
+
+def generate_daily_followup_html(period_label, full_date_label, daily_list):
+    """توليد نسخة قابلة للطباعة لجدول متابعة الحراسة اليومي للإدارة"""
+    rows_html = ""
+    for idx, item in enumerate(daily_list, start=1):
+        rows_html += f"""
+        <tr>
+            <td>{idx}</td>
+            <td style="text-align:right; font-weight:bold;">{item['الأستاذ الحارس']}</td>
+            <td>{item['الحصة 1']}</td>
+            <td>{item['الحصة 2']}</td>
+            <td>{item['الحصة 3']}</td>
+            <td style="width:18%;"></td>
+        </tr>
+        """
+    html = f"""
+    <!DOCTYPE html>
+    <html lang="ar" dir="rtl">
+    <head>
+        <meta charset="UTF-8">
+        <title>متابعة الحراسة - {full_date_label}</title>
+        <style>
+            @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap');
+            body {{ font-family: 'Amiri', Arial, sans-serif; padding: 20px; direction: rtl; color: #000; }}
+            .header {{ text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 15px; }}
+            .header h3, .header h4 {{ margin: 2px 0; }}
+            .title {{ text-align: center; font-size: 20px; font-weight: bold; margin: 10px 0; text-decoration: underline; }}
+            .sub {{ text-align: center; font-size: 16px; margin-bottom: 15px; font-weight: bold; }}
+            table {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
+            th, td {{ border: 1px solid #000; padding: 8px; text-align: center; }}
+            th {{ background-color: #e2e8f0; }}
+            .sign {{ margin-top: 30px; text-align: left; padding-left: 50px; font-weight: bold; font-size: 16px; }}
+        </style>
+    </head>
+    <body>
+        <div class="header">
+            <h4>الجمهورية الجزائرية الديمقراطية الشعبية</h4>
+            <h4>وزارة التعليم العالي والبحث العلمي</h4>
+            <h3>جامعة الشهيد حمه لخضر - الوادي</h3>
+            <h4>كلية الآداب واللغات - قسم اللغة والأدب العربي</h4>
+        </div>
+        <div class="title">ورقة متابعة وحضور الأساتذة الحراس للامتحانات النهائية</div>
+        <div class="sub">{period_label} — اليوم والتاريخ: {full_date_label} (العدد: {len(daily_list)} أستاذاً)</div>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:6%;">الرقم</th>
+                    <th style="width:28%;">اسم الأستاذ(ة) الحارس(ة)</th>
+                    <th style="width:16%;">الحصة 1<br>\u200e08:30 - 10:00\u200e</th>
+                    <th style="width:16%;">الحصة 2<br>\u200e10:15 - 11:45\u200e</th>
+                    <th style="width:16%;">الحصة 3<br>\u200e12:00 - 13:30\u200e</th>
+                    <th style="width:18%;">التوقيع / ملاحظة</th>
+                </tr>
+            </thead>
+            <tbody>{rows_html}</tbody>
+        </table>
+        <div class="sign">رئيس القسم</div>
+    </body>
+    </html>
+    """
+    return html.encode("utf-8")
 # ملاحظة: أضفنا علامة الاتجاه LRM (\u200e) لمنع انعكاس الأرقام في المتصفح العربي
 TIME_SLOTS_MAP = {
     "1": "\u200e08:00 - 09:30\u200e",
@@ -1450,57 +1603,238 @@ with main_tab_guide:
 # لسان الامتحان النهائي (تأكيد الاطلاع + جدول شبكي بالتواريخ)
 # ==========================================
 with main_tab_exam:
+    # تنسيق CSS لبطاقة التلميح عند تمرير الماوس على القاعة
     st.markdown("""
+    <style>
+    .room-tooltip {
+        position: relative;
+        display: inline-block;
+        cursor: help;
+        border-bottom: 1px dashed #1e3a8a;
+        padding: 2px 6px;
+    }
+    .room-tooltip .tooltiptext {
+        visibility: hidden;
+        width: 240px;
+        background-color: #0f172a;
+        color: #fff;
+        text-align: right;
+        border-radius: 8px;
+        padding: 10px 12px;
+        position: absolute;
+        z-index: 999;
+        bottom: 125%;
+        left: 50%;
+        margin-left: -120px;
+        opacity: 0;
+        transition: opacity 0.25s;
+        font-size: 0.85rem;
+        line-height: 1.5;
+        font-weight: normal;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    }
+    .room-tooltip:hover .tooltiptext {
+        visibility: visible;
+        opacity: 1;
+    }
+    </style>
     <div class="card-box" style="text-align: center; border-color: #1e3a8a;">
-        <h2 style="color: #1e3a8a; margin-bottom: 8px;">📅 جدول مراقبة الامتحانات النهائية</h2>
+        <h2 style="color: #1e3a8a; margin-bottom: 8px;">📅 فضاء الامتحانات النهائية ومتابعة الحراسة</h2>
         <p style="font-size: 1.05rem; color: #334155; margin: 0;">
-            هذه المساحة مخصصة لعرض جدول الحراسة الشبكي للأستاذ(ة) مسجّل الدخول.
+            جدول المراقبة الفردي للأساتذة ولوحة المتابعة اليومية لرئيس القسم.
         </p>
     </div>
     """, unsafe_allow_html=True)
 
-    if not st.session_state.get('teacher_logged_in', False) or not st.session_state.get('current_teacher', '').strip():
-        st.warning("🔒 عذراً، هذه الخدمة متاحة فقط للأساتذة مسجّلي الدخول. يرجى التوجه إلى لسان «🔐 الدخول إلى حسابي» أولاً ثم العودة إلى هنا.")
-    else:
-        curr_ex_teacher = st.session_state.current_teacher.strip()
-        df_surv = load_data_from_sheet(SHEET_SURVEILLANCE)
-        weeks_schedule = parse_teacher_surveillance(df_surv, curr_ex_teacher)
-        total_all_sessions = sum(w["total_sessions"] for w in weeks_schedule)
+    exam_sub_teacher, exam_sub_admin = st.tabs([
+        "👨‍🏫 جدول مراقبتي الشخصي (للأساتذة)",
+        "🏛️ لوحة متابعة رئيس القسم والإدارة"
+    ])
 
-        if not weeks_schedule or total_all_sessions == 0:
-            st.info(f"ℹ️ الأستاذ(ة) **{curr_ex_teacher}**، لا توجد حصص مراقبة مسجلة باسمك في الجدول الحالي.")
+    # ------------------------------------------
+    # 1. القسم الأول: جدول مراقبة الأستاذ + تلميح المادة عند تمرير الماوس
+    # ------------------------------------------
+    with exam_sub_teacher:
+        if not st.session_state.get('teacher_logged_in', False) or not st.session_state.get('current_teacher', '').strip():
+            st.warning("🔒 عذراً، هذه الخدمة متاحة فقط للأساتذة مسجّلي الدخول. يرجى التوجه إلى لسان «🔐 الدخول إلى حسابي» أولاً.")
         else:
-            # التحقق هل الأستاذ أكد اطلاعه مسبقاً في الجلسة أو في ورقة الشيت
-            session_ack_key = f"surv_ack_{curr_ex_teacher}"
-            if session_ack_key not in st.session_state:
-                st.session_state[session_ack_key] = False
+            curr_ex_teacher = st.session_state.current_teacher.strip()
+            df_surv = load_data_from_sheet(SHEET_SURVEILLANCE)
+            df_exams_info = load_data_from_sheet(SHEET_EXAMS_INFO)
+            exams_lookup = build_exams_lookup_dict(df_exams_info)
 
-            if not st.session_state[session_ack_key]:
-                df_views = load_data_from_sheet(SHEET_SURV_VIEWS)
-                if not df_views.empty:
-                    first_col = df_views.columns[0]
-                    if curr_ex_teacher in df_views[first_col].astype(str).str.strip().values:
-                        st.session_state[session_ack_key] = True
+            weeks_schedule = parse_teacher_surveillance(df_surv, curr_ex_teacher)
+            total_all_sessions = sum(w["total_sessions"] for w in weeks_schedule)
 
-            # بوابة تأكيد الاطلاع قبل عرض الجدول
-            if not st.session_state[session_ack_key]:
-                st.info(f"👋 مرحباً الأستاذ(ة) **{curr_ex_teacher}**، يرجى الضغط على زر تأكيد الاطلاع أدناه لإظهار جدول المراقبة الخاص بك وتوثيق اطلاعك لدى الإدارة.")
-                if st.button("✅ تأكيد الاطلاع على جدول المراقبة وإظهاره", key="btn_confirm_surv_view", type="primary"):
-                    periods_str = " + ".join([w["week_label"] for w in weeks_schedule])
-                    payload_view = {
-                        "action": "confirm_surveillance_view",
-                        "teacher_name": curr_ex_teacher,
-                        "period": periods_str,
-                        "view_date": datetime.now().strftime("%Y/%m/%d - %H:%M")
-                    }
-                    with st.spinner("جاري تسجيل تأكيد الاطلاع..."):
-                        send_payload_to_script(payload_view)
-                        st.session_state[session_ack_key] = True
-                        st.toast("✅ تم تسجيل اطلاعك بنجاح!")
-                        st.rerun()
+            if not weeks_schedule or total_all_sessions == 0:
+                st.info(f"ℹ️ الأستاذ(ة) **{curr_ex_teacher}**، لا توجد حصص مراقبة مسجلة باسمك في الجدول الحالي.")
             else:
-                st.success(f"📋 الأستاذ(ة) **{curr_ex_teacher}** — إجمالي حصص المراقبة المسندة إليك: **{total_all_sessions}** حصص.")
+                session_ack_key = f"surv_ack_{curr_ex_teacher}"
+                if session_ack_key not in st.session_state:
+                    st.session_state[session_ack_key] = False
 
+                if not st.session_state[session_ack_key]:
+                    df_views = load_data_from_sheet(SHEET_SURV_VIEWS)
+                    if not df_views.empty:
+                        first_col = df_views.columns[0]
+                        if curr_ex_teacher in df_views[first_col].astype(str).str.strip().values:
+                            st.session_state[session_ack_key] = True
+
+                if not st.session_state[session_ack_key]:
+                    st.info(f"👋 مرحباً الأستاذ(ة) **{curr_ex_teacher}**، يرجى الضغط على زر تأكيد الاطلاع أدناه لإظهار جدول المراقبة الخاص بك وتوثيق اطلاعك لدى الإدارة.")
+                    if st.button("✅ تأكيد الاطلاع على جدول المراقبة وإظهاره", key="btn_confirm_surv_view", type="primary"):
+                        periods_str = " + ".join([w["week_label"] for w in weeks_schedule])
+                        payload_view = {
+                            "action": "confirm_surveillance_view",
+                            "teacher_name": curr_ex_teacher,
+                            "period": periods_str,
+                            "view_date": datetime.now().strftime("%Y/%m/%d - %H:%M")
+                        }
+                        with st.spinner("جاري تسجيل تأكيد الاطلاع..."):
+                            send_payload_to_script(payload_view)
+                            st.session_state[session_ack_key] = True
+                            st.toast("✅ تم تسجيل اطلاعك بنجاح!")
+                            st.rerun()
+                else:
+                    st.success(f"📋 الأستاذ(ة) **{curr_ex_teacher}** — إجمالي حصص المراقبة: **{total_all_sessions}** حصص. *(مرّر مؤشر الفأرة على القاعة لمعرفة تفاصيل المادة والأستاذ)*")
+
+                    def format_cell_with_tooltip(day_full_str, slot_digit, room_val):
+                        if room_val == "—":
+                            return "—"
+                        day_base = day_full_str.split()[0]
+                        k = (normalize_ar_day(day_base), slot_digit, normalize_room_key(room_val))
+                        info = exams_lookup.get(k)
+                        if info:
+                            tip = f"📚 <b>المقياس:</b> {info['subject']}<br>👨‍🏫 <b>الأستاذ:</b> {info['prof']}<br>🎓 <b>المستوى:</b> {info['level']}<br>👥 <b>الفوج:</b> {info['group']}"
+                            return f'<div class="room-tooltip">{room_val}<span class="tooltiptext">{tip}</span></div>'
+                        return room_val
+
+                    for w_info in weeks_schedule:
+                        if not w_info["grid_rows"]:
+                            continue
+                        st.markdown(f"### 📌 {w_info['week_label']} (عدد الحصص: {w_info['total_sessions']})")
+
+                        rows_html_str = ""
+                        for r in w_info["grid_rows"]:
+                            d_lbl = r["اليوم والتاريخ"]
+                            c1 = format_cell_with_tooltip(d_lbl, "1", r["s1"])
+                            c2 = format_cell_with_tooltip(d_lbl, "2", r["s2"])
+                            c3 = format_cell_with_tooltip(d_lbl, "3", r["s3"])
+
+                            s1_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if r["s1"] != "—" else "color: #94a3b8;"
+                            s2_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if r["s2"] != "—" else "color: #94a3b8;"
+                            s3_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if r["s3"] != "—" else "color: #94a3b8;"
+
+                            rows_html_str += f'<tr><td style="padding: 11px; border: 1px solid #cbd5e1; background-color: #f1f5f9; font-weight: bold; color: #0f172a;">{d_lbl}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s1_style}">{c1}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s2_style}">{c2}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s3_style}">{c3}</td></tr>'
+
+                        grid_html = f'<div style="overflow-x: auto; margin-bottom: 20px;"><table style="width: 100%; border-collapse: collapse; text-align: center; background: #ffffff; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.06);"><thead><tr style="background-color: #1e3a8a; color: #ffffff;"><th style="padding: 12px; border: 1px solid #cbd5e1; width: 28%;">اليوم والتاريخ</th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 24%;">الحصة 1<br><span style="font-size: 0.85rem; font-weight: normal;">\u200e08:30 - 10:00\u200e</span></th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 24%;">الحصة 2<br><span style="font-size: 0.85rem; font-weight: normal;">\u200e10:15 - 11:45\u200e</span></th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 24%;">الحصة 3<br><span style="font-size: 0.85rem; font-weight: normal;">\u200e12:00 - 13:30\u200e</span></th></tr></thead><tbody>{rows_html_str}</tbody></table></div>'
+                        st.markdown(grid_html, unsafe_allow_html=True)
+
+                    html_surv_bytes = generate_surveillance_printable_html(curr_ex_teacher, weeks_schedule)
+                    st.download_button(
+                        label="🖨️ تحميل جدول مراقبتي الشبكي (للطباعة / PDF)",
+                        data=html_surv_bytes,
+                        file_name=f"جدول_مراقبة_{curr_ex_teacher}.html",
+                        mime="text/html",
+                        key="btn_dl_surveillance_html"
+                    )
+
+    # ------------------------------------------
+    # 2. القسم الثاني: لوحة متابعة رئيس القسم (المتابعة اليومية + سجل المطلعين)
+    # ------------------------------------------
+    with exam_sub_admin:
+        if "admin_exam_unlocked" not in st.session_state:
+            st.session_state.admin_exam_unlocked = False
+
+        if not st.session_state.admin_exam_unlocked:
+            st.info("🔐 هذه اللوحة مخصصة لرئيس القسم ولجنة متابعة الامتحانات.")
+            admin_pwd_in = st.text_input("أدخل رمز الدخول الإداري:", type="password", key="admin_exam_pwd_input")
+            if st.button("دخول الإدارة", key="btn_admin_exam_login"):
+                if admin_pwd_in == ADMIN_EXAM_PASS:
+                    st.session_state.admin_exam_unlocked = True
+                    st.rerun()
+                else:
+                    st.error("❌ رمز الدخول غير صحيح.")
+        else:
+            df_surv_adm = load_data_from_sheet(SHEET_SURVEILLANCE)
+            df_views_adm = load_data_from_sheet(SHEET_SURV_VIEWS)
+
+            st.subheader("📋 1. جدول متابعة الحراسة اليومي (للطباعة والتوقيع)")
+            col_p, col_d = st.columns(2)
+            with col_p:
+                sel_period = st.selectbox("اختر الفترة:", ["الفترة الأولى", "الفترة الثانية"], key="adm_sel_period")
+            with col_d:
+                days_opts = PERIOD_1_DAYS if sel_period == "الفترة الأولى" else PERIOD_2_DAYS
+                sel_day_tuple = st.selectbox(
+                    "اختر اليوم والتاريخ:",
+                    days_opts,
+                    format_func=lambda x: x[1],
+                    key="adm_sel_day"
+                )
+
+            p_num = "1" if sel_period == "الفترة الأولى" else "2"
+            daily_guards = get_daily_invigilators_report(df_surv_adm, p_num, sel_day_tuple[0])
+
+            if daily_guards:
+                st.write(f"**عدد الأساتذة المعنيين بالحراسة يوم {sel_day_tuple[1]}:** {len(daily_guards)} أستاذاً")
+                df_daily_show = pd.DataFrame(daily_guards)
+                df_daily_show.index = range(1, len(df_daily_show) + 1)
+                st.dataframe(df_daily_show, use_container_width=True)
+
+                daily_print_bytes = generate_daily_followup_html(sel_period, sel_day_tuple[1], daily_guards)
+                st.download_button(
+                    label=f"🖨️ طباعة ورقة متابعة الحراسة ليوم {sel_day_tuple[1]}",
+                    data=daily_print_bytes,
+                    file_name=f"متابعة_حراسة_{sel_day_tuple[0]}.html",
+                    mime="text/html",
+                    key="btn_dl_daily_followup"
+                )
+            else:
+                st.warning("لا يوجد أساتذة مسجلون للحراسة في هذا اليوم.")
+
+            st.markdown("---")
+            st.subheader("👁️ 2. متابعة الأساتذة المطلعين على جداول المراقبة")
+
+            # استخراج قائمة جميع الأساتذة من جدول المراقبة للمقارنة
+            guard_col_adm = next((c for c in df_surv_adm.columns if any(k in str(c) for k in ["حارس", "أستاذ", "استاذ"])), None)
+            all_guards_set = set()
+            if guard_col_adm:
+                all_guards_set = set(df_surv_adm[guard_col_adm].dropna().astype(str).str.strip()) - {"", "nan", "None"}
+
+            viewed_names_set = set()
+            if not df_views_adm.empty:
+                viewed_names_set = set(df_views_adm.iloc[:, 0].dropna().astype(str).str.strip()) - {"", "nan", "None"}
+
+            not_viewed_list = sorted(list(all_guards_set - viewed_names_set))
+
+            m1, m2, m3 = st.columns(3)
+            m1.metric("إجمالي الحراس", len(all_guards_set))
+            m2.metric("اطلعوا على الجدول ✅", len(viewed_names_set))
+            m3.metric("لم يطلعوا بعد ⏳", len(not_viewed_list))
+
+            tab_v1, tab_v2 = st.tabs(["✅ الأساتذة المطلعون (مع التوقيت)", "⏳ الأساتذة الذين لم يطلعوا بعد"])
+            with tab_v1:
+                if not df_views_adm.empty:
+                    st.dataframe(df_views_adm, use_container_width=True)
+                    csv_views = df_views_adm.to_csv(index=False).encode("utf-8-sig")
+                    st.download_button(
+                        label="📥 تحميل قائمة المطلعين (Excel / CSV)",
+                        data=csv_views,
+                        file_name="الأساتذة_المطلعون_على_المراقبة.csv",
+                        mime="text/csv",
+                        key="btn_dl_views_csv"
+                    )
+                else:
+                    st.info("لم يقم أي أستاذ بتأكيد الاطلاع حتى الآن.")
+
+            with tab_v2:
+                if not_viewed_list:
+                    df_not_v = pd.DataFrame({"اسم الأستاذ(ة)": not_viewed_list})
+                    df_not_v.index = range(1, len(df_not_v) + 1)
+                    st.dataframe(df_not_v, use_container_width=True)
+                else:
+                    st.success("🎉 جميع الأساتذة المعنيين اطلعوا على جداولهم!")
+                    
                 for w_info in weeks_schedule:
                     if not w_info["grid_rows"]:
                         continue
