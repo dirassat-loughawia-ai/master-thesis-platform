@@ -405,18 +405,16 @@ def build_exams_lookup_dict(df_exams):
         }
     return lookup
 def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
-    """استخراج قائمة الأساتذة الحراس ليوم محدد مباشرة من بنية ملف قاعدة بيانات الحراسة"""
+    """استخراج قائمة الأساتذة الحراس ليوم محدد بدون الخلط مع سنة 2027"""
     if df_surv.empty:
         return []
 
-    # تنظيف أسماء الأعمدة من المسافات الزائدة
     df_surv = df_surv.copy()
     df_surv.columns = [str(c).strip() for c in df_surv.columns]
 
     guard_col = "الحارس" if "الحارس" in df_surv.columns else df_surv.columns[1]
     period_col = "الأسبوع" if "الأسبوع" in df_surv.columns else df_surv.columns[-1]
 
-    # توحيد اسم اليوم المطلوب (مثلاً: 'الأحد' -> 'احد')
     day_clean = str(target_day_base).strip().split()[0]
     day_clean = day_clean.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
     day_core = day_clean[2:] if day_clean.startswith("ال") else day_clean
@@ -428,11 +426,11 @@ def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
         if not t_name or t_name.lower() in ["nan", "none"]:
             continue
 
-        # تحديد فترة الأستاذ بدقة من عمود 'الأسبوع'
+        # إزالة سنة 2027 قبل فحص رقم الفترة حتى لا يلتبس الرقم 2 في 2027 مع الفترة الثانية
         raw_p = str(row[period_col]).strip() if pd.notna(row[period_col]) else ""
-        raw_p_norm = raw_p.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+        raw_p_norm = raw_p.replace("2027", "").replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
 
-        if "ثاني" in raw_p_norm or "07" in raw_p_norm or "13" in raw_p_norm or "2" in raw_p_norm:
+        if "ثاني" in raw_p_norm or "07" in raw_p_norm or "13" in raw_p_norm:
             row_p_num = "2"
         else:
             row_p_num = "1"
@@ -447,7 +445,7 @@ def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
             if col in ["الرقم", guard_col, period_col]:
                 continue
             col_norm = col.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
-            if col_norm[-1] in ["1", "2", "3"]:
+            if col_norm and col_norm[-1] in ["1", "2", "3"]:
                 slot_digit = col_norm[-1]
                 col_day_part = col_norm[:-1].strip()
                 col_day_core = col_day_part[2:] if col_day_part.startswith("ال") else col_day_part
@@ -467,7 +465,6 @@ def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
             })
 
     return daily_list
-
 def generate_daily_followup_html(period_label, full_date_label, daily_list, slot_filter="جميع الحصص"):
     """توليد نسخة قابلة للطباعة (PDF) لجدول متابعة الحراسة اليومي حسب الحصة المختارة"""
     if slot_filter == "الحصة 1":
