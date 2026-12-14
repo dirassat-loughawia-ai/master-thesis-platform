@@ -1525,10 +1525,7 @@ with main_tab_exam:
                     file_name=f"جدول_مراقبة_{curr_ex_teacher}.html",
                     mime="text/html",
                     key="btn_dl_surveillance_html"
-                )
-                else:
-            st.info(f"ℹ️ الأستاذ(ة) **{curr_ex_teacher}**، لا توجد حصص مراقبة مسجلة باسمك في الجدول الحالي.")   
-            
+                )            
 with main_tab_rasd:
     st.markdown("""
     <style>
