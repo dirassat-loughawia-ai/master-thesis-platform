@@ -396,7 +396,7 @@ def normalize_room_key(room_str):
     return " ".join(s_clean.split())
 
 def build_exams_lookup_dict(df_exams):
-    """بناء قاموس مرن للبحث عن تفاصيل الامتحان مع معالجة صيغ الأفواج (1+2، 1-2) واستعادتها من التواريخ"""
+    """بناء قاموس تفاصيل الامتحان مع الإبقاء على خلية الفوج كنص خام حرفي كما ورد في الشيت"""
     lookup = {}
     if df_exams.empty:
         return lookup
@@ -423,32 +423,11 @@ def build_exams_lookup_dict(df_exams):
     col_subj = find_col(["مقياس", "ماده"])
     col_prof = find_col(["استاذ", "مسؤول"])
 
-    def clean_group_val(val):
-        if pd.isna(val):
+    def raw_text(val):
+        if val is None or pd.isna(val):
             return "—"
         s = str(val).strip()
-        # إزالة رموز الاتجاه الخفية التي يضيفها الإكسل/الشيت أحياناً
-        for ch in ["\u200e", "\u200f", "\u202a", "\u202b", "\u202c"]:
-            s = s.replace(ch, "")
-        s = s.strip()
-        if not s or s.lower() in ["nan", "none", ""]:
-            return "—"
-        if s.endswith(".0"):
-            s = s[:-2]
-        # إذا حوّل Google Sheets الصيغة "1-2" تلقائياً إلى تاريخ مثل "2026-02-01" أو "01/02/2026"
-        m_date = re.match(r'^20\d{2}-0?(\d{1,2})-0?(\d{1,2})', s)
-        if m_date:
-            return f"{m_date.group(2)}-{m_date.group(1)}"
-        m_slash = re.match(r'^0?(\d{1,2})/0?(\d{1,2})/20\d{2}$', s)
-        if m_slash:
-            return f"{m_slash.group(1)}-{m_slash.group(2)}"
-        return s
-
-    def clean_text_val(val):
-        if pd.isna(val):
-            return "—"
-        s = str(val).strip()
-        return s if s and s.lower() not in ["nan", "none"] else "—"
+        return s if s and s.lower() not in ["nan", "none", ""] else "—"
 
     for _, r in df_exams.iterrows():
         day_raw = str(r.get(col_day, "")).strip()
@@ -472,28 +451,14 @@ def build_exams_lookup_dict(df_exams):
             continue
 
         key = (normalize_ar_day(day_base), slot, room)
-        new_grp = clean_group_val(r.get(col_group)) if col_group else "—"
-        new_lvl = clean_text_val(r.get(col_level)) if col_level else "—"
-        new_subj = clean_text_val(r.get(col_subj)) if col_subj else "—"
-        new_prof = clean_text_val(r.get(col_prof)) if col_prof else "—"
+        lookup[key] = {
+            "level": raw_text(r.get(col_level)) if col_level else "—",
+            "group": raw_text(r.get(col_group)) if col_group else "—",
+            "subject": raw_text(r.get(col_subj)) if col_subj else "—",
+            "prof": raw_text(r.get(col_prof)) if col_prof else "—"
+        }
 
-        # إذا تكررت نفس القاعة في نفس الحصة (مثلاً صف للفوج 1 وصف للفوج 2)، ندمج الفوجين تلقائياً
-        if key in lookup:
-            old_grp = lookup[key]["group"]
-            if new_grp != "—" and old_grp != "—" and new_grp not in old_grp:
-                lookup[key]["group"] = f"{old_grp} + {new_grp}"
-            elif old_grp == "—" and new_grp != "—":
-                lookup[key]["group"] = new_grp
-        else:
-            lookup[key] = {
-                "level": new_lvl,
-                "group": new_grp,
-                "subject": new_subj,
-                "prof": new_prof
-            }
-
-    return lookup
-    
+    return lookup    
 def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
     """استخراج قائمة الأساتذة الحراس ليوم محدد بدون الخلط مع سنة 2027"""
     if df_surv.empty:
