@@ -1526,7 +1526,7 @@ with main_tab_exam:
                     mime="text/html",
                     key="btn_dl_surveillance_html"
                 )
-            else:
+                else:
             st.info(f"ℹ️ الأستاذ(ة) **{curr_ex_teacher}**، لا توجد حصص مراقبة مسجلة باسمك في الجدول الحالي.")   
             
 with main_tab_rasd:
