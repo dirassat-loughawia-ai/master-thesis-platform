@@ -405,23 +405,22 @@ def build_exams_lookup_dict(df_exams):
         }
     return lookup
 def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
-    """استخراج قائمة الأساتذة الحراس في يوم محدد مع إصلاح التعرف على الفترة الأولى والثانية"""
+    """استخراج قائمة الأساتذة الحراس ليوم محدد مباشرة من بنية ملف قاعدة بيانات الحراسة"""
     if df_surv.empty:
         return []
-    guard_col = None
-    period_col = None
-    for c in df_surv.columns:
-        c_str = str(c).strip()
-        if any(k in c_str for k in ["حارس", "أستاذ", "استاذ", "الاسم"]):
-            guard_col = c
-        if any(k in c_str for k in ["فترة", "أسبوع", "اسبوع", "دورة"]):
-            period_col = c
-    if not period_col and len(df_surv.columns) > 2:
-        period_col = df_surv.columns[-1]
-    if not guard_col:
-        guard_col = df_surv.columns[0]
 
-    norm_target_day = normalize_ar_day(target_day_base)
+    # تنظيف أسماء الأعمدة من المسافات الزائدة
+    df_surv = df_surv.copy()
+    df_surv.columns = [str(c).strip() for c in df_surv.columns]
+
+    guard_col = "الحارس" if "الحارس" in df_surv.columns else df_surv.columns[1]
+    period_col = "الأسبوع" if "الأسبوع" in df_surv.columns else df_surv.columns[-1]
+
+    # توحيد اسم اليوم المطلوب (مثلاً: 'الأحد' -> 'احد')
+    day_clean = str(target_day_base).strip().split()[0]
+    day_clean = day_clean.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+    day_core = day_clean[2:] if day_clean.startswith("ال") else day_clean
+
     daily_list = []
 
     for _, row in df_surv.iterrows():
@@ -429,13 +428,12 @@ def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
         if not t_name or t_name.lower() in ["nan", "none"]:
             continue
 
-        # التعرف الدقيق على الفترة (1 أو 2)
-        raw_p = str(row[period_col]).strip() if (period_col and pd.notna(row[period_col])) else ""
+        # تحديد فترة الأستاذ بدقة من عمود 'الأسبوع'
+        raw_p = str(row[period_col]).strip() if pd.notna(row[period_col]) else ""
         raw_p_norm = raw_p.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
-        if any(k in raw_p_norm for k in ["ثاني", "2", "الثانية"]):
+
+        if "ثاني" in raw_p_norm or "07" in raw_p_norm or "13" in raw_p_norm or "2" in raw_p_norm:
             row_p_num = "2"
-        elif any(k in raw_p_norm for k in ["اول", "1", "الاولى"]):
-            row_p_num = "1"
         else:
             row_p_num = "1"
 
@@ -444,16 +442,22 @@ def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
 
         slots_rooms = {"1": "—", "2": "—", "3": "—"}
         has_duty = False
+
         for col in df_surv.columns:
-            col_str = str(col).strip()
-            for d in ["1", "2", "3"]:
-                if col_str.endswith(d):
-                    day_part = normalize_ar_day(col_str[:-1].strip())
-                    if day_part == norm_target_day:
-                        val = str(row[col]).strip() if pd.notna(row[col]) else ""
-                        if val and val.lower() not in ["nan", "none", "-", "—", "/"]:
-                            slots_rooms[d] = " ".join(val.split())
-                            has_duty = True
+            if col in ["الرقم", guard_col, period_col]:
+                continue
+            col_norm = col.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+            if col_norm[-1] in ["1", "2", "3"]:
+                slot_digit = col_norm[-1]
+                col_day_part = col_norm[:-1].strip()
+                col_day_core = col_day_part[2:] if col_day_part.startswith("ال") else col_day_part
+
+                if col_day_core == day_core:
+                    val = str(row[col]).strip() if pd.notna(row[col]) else ""
+                    if val and val.lower() not in ["nan", "none", "-", "—", "/"]:
+                        slots_rooms[slot_digit] = " ".join(val.split())
+                        has_duty = True
+
         if has_duty:
             daily_list.append({
                 "الأستاذ الحارس": t_name,
@@ -461,8 +465,8 @@ def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
                 "الحصة 2": slots_rooms["2"],
                 "الحصة 3": slots_rooms["3"]
             })
-    return daily_list
 
+    return daily_list
 
 def generate_daily_followup_html(period_label, full_date_label, daily_list, slot_filter="جميع الحصص"):
     """توليد نسخة قابلة للطباعة (PDF) لجدول متابعة الحراسة اليومي حسب الحصة المختارة"""
@@ -1793,12 +1797,27 @@ with exam_sub_admin:
             # --------------------------------------------------
             # اللسان المستقل 1: متابعة الحراسة اليومية مع الفلاتر الكاملة
             # --------------------------------------------------
-            with adm_tab_daily:
+with adm_tab_daily:
                 col_f1, col_f2 = st.columns(2)
                 with col_f1:
                     sel_period = st.selectbox("1️⃣ اختر الفترة:", ["الفترة الأولى", "الفترة الثانية"], key="adm_sel_period")
                 with col_f2:
-                    days_opts = PERIOD_1_DAYS if sel_period == "الفترة الأولى" else PERIOD_2_DAYS
+                    if sel_period == "الفترة الأولى":
+                        days_opts = [
+                            ("الأحد", "الأحد 03 جانفي 2027م"),
+                            ("الاثنين", "الاثنين 04 جانفي 2027م"),
+                            ("الثلاثاء", "الثلاثاء 05 جانفي 2027م"),
+                            ("الأربعاء", "الأربعاء 06 جانفي 2027م")
+                        ]
+                    else:
+                        days_opts = [
+                            ("الخميس", "الخميس 07 جانفي 2027م"),
+                            ("السبت", "السبت 09 جانفي 2027م"),
+                            ("الأحد", "الأحد 10 جانفي 2027م"),
+                            ("الاثنين", "الاثنين 11 جانفي 2027م"),
+                            ("الأربعاء", "الأربعاء 13 جانفي 2027م")
+                        ]
+
                     sel_day_tuple = st.selectbox(
                         "2️⃣ اختر اليوم والتاريخ:",
                         days_opts,
@@ -1824,7 +1843,6 @@ with exam_sub_admin:
                         key="adm_sel_teacher"
                     )
 
-                # تطبيق تصفية الحصة والأستاذ
                 filtered_guards = []
                 for g in raw_daily_guards:
                     if sel_teacher_adm != "جميع الأساتذة" and g["الأستاذ الحارس"] != sel_teacher_adm:
@@ -1841,7 +1859,6 @@ with exam_sub_admin:
                     st.success(f"**عدد الأساتذة المطابقين للتصفية ({sel_period} - {sel_day_tuple[1]}):** {len(filtered_guards)} أستاذاً")
                     df_daily_show = pd.DataFrame(filtered_guards)
 
-                    # إظهار العمود الخاص بالحصة المختارة فقط إذا تم تحديد حصة واحدة
                     if sel_slot in ["الحصة 1", "الحصة 2", "الحصة 3"]:
                         df_daily_show = df_daily_show[["الأستاذ الحارس", sel_slot]]
 
@@ -1850,7 +1867,7 @@ with exam_sub_admin:
 
                     daily_print_bytes = generate_daily_followup_html(sel_period, sel_day_tuple[1], filtered_guards, sel_slot)
                     st.download_button(
-                        label=f"🖨️ تصدير / طباعة ورقة المتابعة (PDF)",
+                        label="🖨️ تصدير / طباعة ورقة المتابعة (PDF)",
                         data=daily_print_bytes,
                         file_name=f"متابعة_حراسة_{sel_day_tuple[0]}_{sel_slot.replace(' ', '_')}.html",
                         mime="text/html",
@@ -1858,7 +1875,6 @@ with exam_sub_admin:
                     )
                 else:
                     st.warning("لا يوجد أساتذة حراس مطابقون للخيارات المحددة في هذا اليوم.")
-
             # --------------------------------------------------
             # اللسان المستقل 2: عرض بسيط للأساتذة المطلعين
             # --------------------------------------------------
