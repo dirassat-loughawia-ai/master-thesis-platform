@@ -1808,13 +1808,6 @@ with exam_sub_admin:
                 st.write(" • ".join(viewed_list))
             else:
                 st.info("لم يقم أي أستاذ بتأكيد الاطلاع حتى الآن.")
-            with tab_v2:
-                if not_viewed_list:
-                    df_not_v = pd.DataFrame({"اسم الأستاذ(ة)": not_viewed_list})
-                    df_not_v.index = range(1, len(df_not_v) + 1)
-                    st.dataframe(df_not_v, use_container_width=True)
-                else:
-                    st.success("🎉 جميع الأساتذة المعنيين اطلعوا على جداولهم!")
                             
 with main_tab_rasd:
     st.markdown("""
