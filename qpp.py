@@ -1794,10 +1794,7 @@ with exam_sub_admin:
                 "👁️ الأساتذة المطلعون على الجداول"
             ])
 
-            # --------------------------------------------------
-            # اللسان المستقل 1: متابعة الحراسة اليومية مع الفلاتر الكاملة
-            # --------------------------------------------------
-with adm_tab_daily:
+            with adm_tab_daily:
                 col_f1, col_f2 = st.columns(2)
                 with col_f1:
                     sel_period = st.selectbox("1️⃣ اختر الفترة:", ["الفترة الأولى", "الفترة الثانية"], key="adm_sel_period")
@@ -1875,9 +1872,7 @@ with adm_tab_daily:
                     )
                 else:
                     st.warning("لا يوجد أساتذة حراس مطابقون للخيارات المحددة في هذا اليوم.")
-            # --------------------------------------------------
-            # اللسان المستقل 2: عرض بسيط للأساتذة المطلعين
-            # --------------------------------------------------
+
             with adm_tab_viewed:
                 if not df_views_adm.empty:
                     viewed_list = df_views_adm.iloc[:, 0].dropna().astype(str).str.strip().tolist()
@@ -1887,7 +1882,7 @@ with adm_tab_daily:
                     df_simple_v.index = range(1, len(df_simple_v) + 1)
                     st.dataframe(df_simple_v, use_container_width=True)
                 else:
-                    st.info("لم يقم أي أستاذ بتأكيد الاطلاع على الجدول حتى الآن.")                            
+                    st.info("لم يقم أي أستاذ بتأكيد الاطلاع على الجدول حتى الآن.")
 with main_tab_rasd:
     st.markdown("""
     <style>
