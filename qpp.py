@@ -368,42 +368,90 @@ TIME_SLOTS_MAP = {
 import re
 
 def normalize_room_key(room_str):
-    """استخراج المعرّف الجوهري للقاعة (الرقم المجرد) أو المدرج (الحرف المجرد) لضمان المطابقة 100%"""
+    """استخراج المعرّف الجوهري للقاعة أو المدرج بدون الخلط بين حرف الجيم في كلمة 'مدرج' وحرف المدرج"""
     s = str(room_str).strip()
+    if not s or s == "—":
+        return ""
     s = s.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
-    # استخراج رقم القاعة إن وجد (مثلاً: 'قاعة 05' أو '05' أو 'ق5' -> '5')
-    nums = re.findall(r'\d+', s)
+    # إزالة الأقواس والرموز الزائدة
+    s_clean = s.replace("(", " ").replace(")", " ").replace("-", " ").replace(".", " ")
+
+    # 1. إذا كان مدرجاً: نحذف كلمة 'مدرج' أولاً حتى لا يلتبس حرف 'ج' في آخر كلمة مدرج!
+    if "مدرج" in s_clean:
+        after_word = s_clean.replace("مدرج", "").strip()
+        for letter in ["ا", "ب", "ج", "د", "ه", "و"]:
+            if letter in after_word:
+                return f"مدرج_{letter}"
+        return f"مدرج_{after_word}"
+
+    # 2. إذا كانت قاعة مرقمة: نستخرج الرقم المجرد (مثلاً 'قاعة 05' أو '05' -> '5')
+    nums = re.findall(r'\d+', s_clean)
     if nums:
         return str(int(nums[0]))
-    # استخراج حرف المدرج إن وجد (مثلاً: 'مدرج أ' أو 'مدرج (أ)' -> 'مدرج_ا')
-    for letter in ["ا", "ب", "ج", "د", "ه", "و"]:
-        if letter in s and ("مدرج" in s or len(s) <= 3):
-            return f"مدرج_{letter}"
-    return " ".join(s.split())
+
+    # 3. إذا كُتب حرف واحد فقط مثل 'أ' أو 'ج'
+    if s_clean.strip() in ["ا", "ب", "ج", "د", "ه", "و"]:
+        return f"مدرج_{s_clean.strip()}"
+
+    return " ".join(s_clean.split())
+
 
 def build_exams_lookup_dict(df_exams):
-    """بناء قاموس مرن للبحث عن تفاصيل الامتحان بواسطة (اليوم، رقم الحصة، معرّف القاعة)"""
+    """بناء قاموس مرن للبحث عن تفاصيل الامتحان مع التعرف التلقائي على أسماء الأعمدة وصيغ الحصص"""
     lookup = {}
     if df_exams.empty:
         return lookup
+
+    df_exams = df_exams.copy()
     df_exams.columns = [str(c).strip() for c in df_exams.columns]
+
+    # تحديد أسماء الأعمدة بمرونة مهما اختلفت الهمزات أو الصياغة
+    def find_col(keywords):
+        for c in df_exams.columns:
+            c_norm = c.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ة", "ه")
+            if any(k in c_norm for k in keywords):
+                return c
+        return None
+
+    col_day = find_col(["يوم"]) or "اليوم"
+    col_slot = find_col(["حصه", "توقيت", "فتره"]) or "الحصة"
+    col_room = find_col(["قاعه", "مدرج", "مكان"]) or "القاعة"
+    col_level = find_col(["مستوي", "تخصص", "سنه"])
+    col_group = find_col(["فوج", "مجموعه"])
+    col_subj = find_col(["مقياس", "ماده"])
+    col_prof = find_col(["استاذ", "مسؤول"])
+
     for _, r in df_exams.iterrows():
-        day_raw = str(r.get("اليوم", "")).strip()
+        day_raw = str(r.get(col_day, "")).strip()
         day_base = day_raw.split()[0] if day_raw else ""
-        slot_raw = str(r.get("الحصة", "")).strip()
+
+        slot_raw = str(r.get(col_slot, "")).strip().replace("أ", "ا").replace("إ", "ا")
         slot_nums = re.findall(r'\d+', slot_raw)
-        slot = slot_nums[0] if slot_nums else slot_raw
-        room = normalize_room_key(r.get("القاعة", ""))
+        if slot_nums:
+            slot = slot_nums[0]
+        elif "اول" in slot_raw:
+            slot = "1"
+        elif "ثان" in slot_raw:
+            slot = "2"
+        elif "ثالث" in slot_raw:
+            slot = "3"
+        else:
+            slot = slot_raw
+
+        room = normalize_room_key(r.get(col_room, ""))
         if not day_base or not slot or not room:
             continue
+
         key = (normalize_ar_day(day_base), slot, room)
         lookup[key] = {
-            "level": str(r.get("المستوى والتخصص", "")).strip(),
-            "group": str(r.get("الفوج", "")).strip(),
-            "subject": str(r.get("المقياس", "")).strip(),
-            "prof": str(r.get("أستاذ المقياس", "")).strip()
+            "level": str(r.get(col_level, "—")).strip() if col_level and pd.notna(r.get(col_level)) else "—",
+            "group": str(r.get(col_group, "—")).strip() if col_group and pd.notna(r.get(col_group)) else "—",
+            "subject": str(r.get(col_subj, "—")).strip() if col_subj and pd.notna(r.get(col_subj)) else "—",
+            "prof": str(r.get(col_prof, "—")).strip() if col_prof and pd.notna(r.get(col_prof)) else "—"
         }
+
     return lookup
+
 def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
     """استخراج قائمة الأساتذة الحراس ليوم محدد بدون الخلط مع سنة 2027"""
     if df_surv.empty:
