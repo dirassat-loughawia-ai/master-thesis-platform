@@ -37,7 +37,7 @@ st.set_page_config(
 GITHUB_RAW_BASE_URL = "https://raw.githubusercontent.com/USERNAME/REPOSITORY/main/"
 
 SPREADSHEET_ID = "1GvS4BE2WL18peY97GAfjRJz9LdZTCZYWlV7P-QsJpOQ"
-WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyJAsZ7_Nl14H9IkOU_LcXv5AIYGfLAg-EOjH6MTtoXTeAP0El9YY7qj2NdFothP9La1w/exec"
+WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyUl353lJwEbeerXwcJjj9W2qAWQS_-YtJu8XE1ToPmbF8lla-T3KWjrf2zGwwdvxZmRg/exec"
 
 SHEET_TEACHERS = "قائمة الأساتذة"
 SHEET_ADMINS = "كلمات مرور المسؤولين"
@@ -355,31 +355,58 @@ def update_teacher_password_in_sheet(teacher_name, new_password):
     return send_payload_to_script(payload)
 
 SHEET_SURVEILLANCE = "جدول_المراقبة"
+SHEET_SURV_VIEWS = "الاطلاع_على_المراقبة"
 
+# ملاحظة: أضفنا علامة الاتجاه LRM (\u200e) لمنع انعكاس الأرقام في المتصفح العربي
 TIME_SLOTS_MAP = {
-    "1": "08:30 - 10:00",
-    "2": "10:15 - 11:45",
-    "3": "12:00 - 13:30"
+    "1": "\u200e08:00 - 09:30\u200e",
+    "2": "\u200e09:45 - 11:15\u200e",
+    "3": "\u200e11:30 - 13:00\u200e"
 }
+
+# ترتيب الأيام وتواريخها حسب الفترة
+PERIOD_1_DAYS = [
+    ("الأحد", "الأحد 03 جانفي 2027م"),
+    ("الاثنين", "الاثنين 04 جانفي 2027م"),
+    ("الثلاثاء", "الثلاثاء 05 جانفي 2027م"),
+    ("الأربعاء", "الأربعاء 06 جانفي 2027م")
+]
+
+PERIOD_2_DAYS = [
+    ("الخميس", "الخميس 07 جانفي 2027م"),
+    ("السبت", "السبت 09 جانفي 2027م"),
+    ("الأحد", "الأحد 10 جانفي 2027م"),
+    ("الاثنين", "الاثنين 11 جانفي 2027م"),
+    ("الأربعاء", "الأربعاء 13 جانفي 2027م")
+]
+
+def normalize_ar_day(text):
+    t = str(text).strip()
+    t = t.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+    return t
 
 def parse_teacher_surveillance(df_surv, teacher_name):
     if df_surv.empty:
         return []
 
-    # البحث عن عمود اسم الأستاذ ("الحارس" أو "الأستاذ")
     guard_col = None
-    week_col = None
+    period_col = None
     for c in df_surv.columns:
         c_str = str(c).strip()
         if "حارس" in c_str or "أستاذ" in c_str or "استاذ" in c_str:
             guard_col = c
-        if "أسبوع" in c_str or "اسبوع" in c_str:
-            week_col = c
+        if "فترة" in c_str or "أسبوع" in c_str or "اسبوع" in c_str:
+            period_col = c
+
+    # إذا لم يُسمَّ العمود الأخير بعنوان واضح، نأخذ آخر عمود في الجدول
+    if not period_col and len(df_surv.columns) > 2:
+        last_c = str(df_surv.columns[-1]).strip()
+        if not any(last_c.endswith(d) for d in ["1", "2", "3"]):
+            period_col = df_surv.columns[-1]
 
     if not guard_col:
         return []
 
-    # جلب جميع الصفوف الخاصة بالأستاذ (يدعم وجود صف للأسبوع الأول وصف للأسبوع الثاني)
     match_rows = df_surv[df_surv[guard_col].astype(str).str.strip() == str(teacher_name).strip()]
     if match_rows.empty:
         return []
@@ -387,58 +414,64 @@ def parse_teacher_surveillance(df_surv, teacher_name):
     weeks_data = []
 
     for _, row in match_rows.iterrows():
-        week_label = "الجدول العام"
-        if week_col and pd.notna(row[week_col]):
-            w_val = str(row[week_col]).strip()
-            if w_val and w_val.lower() not in ["nan", "none", "-", "—"]:
-                week_label = w_val
+        raw_period = str(row[period_col]).strip() if (period_col and pd.notna(row[period_col])) else ""
+        is_period_2 = ("ثاني" in raw_period or "الثانية" in raw_period or "2" in raw_period)
+        
+        if is_period_2:
+            period_label = raw_period if raw_period else "الفترة الثانية"
+            target_days = PERIOD_2_DAYS
+        else:
+            period_label = raw_period if raw_period else "الفترة الأولى"
+            target_days = PERIOD_1_DAYS
 
-        # تجميع الحصص حسب اليوم لدمجها في صف واحد
-        days_order = []
-        days_grid = {}
-        total_sessions = 0
-
+        # استخراج جميع الحصص من صف الأستاذ وتخزينها بمفتاح (اسم اليوم الموحد، رقم الحصة)
+        extracted_slots = {}
         for col in df_surv.columns:
             col_str = str(col).strip()
-            if col == guard_col or col == week_col or "رقم" in col_str:
+            if col == guard_col or col == period_col or "رقم" in col_str:
                 continue
 
-            # استخراج اسم اليوم ورقم الحصة (1 أو 2 أو 3)
             slot_num = ""
-            day_name = col_str
+            day_part = col_str
             for digit in ["1", "2", "3"]:
                 if col_str.endswith(digit):
                     slot_num = digit
-                    day_name = col_str[:-1].strip()
+                    day_part = col_str[:-1].strip()
                     break
 
             if not slot_num:
                 continue
 
-            if day_name not in days_grid:
-                days_grid[day_name] = {"1": "—", "2": "—", "3": "—"}
-                days_order.append(day_name)
-
             room_val = str(row[col]).strip() if pd.notna(row[col]) else ""
             if room_val and room_val.lower() not in ["nan", "none", "-", "—", "/"]:
                 room_clean = " ".join(room_val.split())
-                days_grid[day_name][slot_num] = room_clean
-                total_sessions += 1
+                extracted_slots[(normalize_ar_day(day_part), slot_num)] = room_clean
 
-        # الاحتفاظ فقط بالأيام التي لدى الأستاذ فيها حراسة (أو كل الأيام إذا أردت)
         grid_rows = []
-        for d in days_order:
-            s1, s2, s3 = days_grid[d]["1"], days_grid[d]["2"], days_grid[d]["3"]
+        total_sessions = 0
+
+        # بناء الجدول وفق الترتيب الزمني المحدد للفترة (الخميس أولاً في الفترة الثانية)
+        for day_key, full_date_label in target_days:
+            norm_k = normalize_ar_day(day_key)
+            s1 = extracted_slots.get((norm_k, "1"), "—")
+            s2 = extracted_slots.get((norm_k, "2"), "—")
+            s3 = extracted_slots.get((norm_k, "3"), "—")
+
+            for s in [s1, s2, s3]:
+                if s != "—":
+                    total_sessions += 1
+
+            # عرض الأيام التي لدى الأستاذ فيها حراسة (أو كل أيام الفترة)
             if s1 != "—" or s2 != "—" or s3 != "—":
                 grid_rows.append({
-                    "اليوم": d,
-                    "الحصة 1 (08:30 - 10:00)": s1,
-                    "الحصة 2 (10:15 - 11:45)": s2,
-                    "الحصة 3 (12:00 - 13:30)": s3
+                    "اليوم والتاريخ": full_date_label,
+                    "s1": s1,
+                    "s2": s2,
+                    "s3": s3
                 })
 
         weeks_data.append({
-            "week_label": week_label,
+            "week_label": period_label,
             "total_sessions": total_sessions,
             "grid_rows": grid_rows
         })
@@ -455,12 +488,10 @@ def generate_surveillance_printable_html(teacher_name, weeks_data):
             continue
         rows_html = ""
         for item in w_info["grid_rows"]:
-            c1 = item["الحصة 1 (08:30 - 10:00)"]
-            c2 = item["الحصة 2 (10:15 - 11:45)"]
-            c3 = item["الحصة 3 (12:00 - 13:30)"]
+            c1, c2, c3 = item["s1"], item["s2"], item["s3"]
             rows_html += f"""
             <tr>
-                <td class="day-cell">{item['اليوم']}</td>
+                <td class="day-cell">{item['اليوم والتاريخ']}</td>
                 <td class="{'active-cell' if c1 != '—' else 'empty-cell'}">{c1}</td>
                 <td class="{'active-cell' if c2 != '—' else 'empty-cell'}">{c2}</td>
                 <td class="{'active-cell' if c3 != '—' else 'empty-cell'}">{c3}</td>
@@ -472,10 +503,10 @@ def generate_surveillance_printable_html(teacher_name, weeks_data):
         <table>
             <thead>
                 <tr>
-                    <th style="width: 22%;">اليوم</th>
-                    <th style="width: 26%;">الحصة 1<br><span dir="ltr" style="font-size:12px; font-weight:normal;">08:30 - 10:00</span></th>
-                    <th style="width: 26%;">الحصة 2<br><span dir="ltr" style="font-size:12px; font-weight:normal;">10:15 - 11:45</span></th>
-                    <th style="width: 26%;">الحصة 3<br><span dir="ltr" style="font-size:12px; font-weight:normal;">12:00 - 13:30</span></th>
+                    <th style="width: 28%;">اليوم والتاريخ</th>
+                    <th style="width: 24%;">الحصة 1<br><span style="font-size:13px; font-weight:normal;">\u200e08:00 - 09:30\u200e</span></th>
+                    <th style="width: 24%;">الحصة 2<br><span style="font-size:13px; font-weight:normal;">\u200e09:45 - 11:15\u200e</span></th>
+                    <th style="width: 24%;">الحصة 3<br><span style="font-size:13px; font-weight:normal;">\u200e11:30 - 13:00\u200e</span></th>
                 </tr>
             </thead>
             <tbody>
@@ -519,7 +550,7 @@ def generate_surveillance_printable_html(teacher_name, weeks_data):
             <h3>جامعة الشهيد حمه لخضر - الوادي</h3>
             <h4>كلية الآداب واللغات - قسم اللغة والأدب العربي</h4>
         </div>
-        <div class="title">جدول المراقبة الشبكي للامتحانات النهائية</div>
+        <div class="title">جدول المراقبة الفردي للامتحانات النهائية</div>
         <div class="meta">
             <div><strong>الأستاذ(ة) الحارس(ة):</strong> {teacher_name}</div>
             <div><strong>إجمالي حصص المراقبة المسندة:</strong> {grand_total} حصص</div>
@@ -1416,7 +1447,7 @@ with main_tab_guide:
         st.warning("⚠️ يتعذر الاتصال بملف دليل الاستعمال من مستودع GitHub حالياً، يرجى التأكد من رفع ملف باسم 'دليل الاستعمال.pdf' على مستودعك.")
 
 # ==========================================
-# لسان الامتحان النهائي (جدول شبكي + الأسبوع + للأستاذ المسجل فقط)
+# لسان الامتحان النهائي (تأكيد الاطلاع + جدول شبكي بالتواريخ)
 # ==========================================
 with main_tab_exam:
     st.markdown("""
@@ -1434,55 +1465,67 @@ with main_tab_exam:
         curr_ex_teacher = st.session_state.current_teacher.strip()
         df_surv = load_data_from_sheet(SHEET_SURVEILLANCE)
         weeks_schedule = parse_teacher_surveillance(df_surv, curr_ex_teacher)
-
         total_all_sessions = sum(w["total_sessions"] for w in weeks_schedule)
 
-        if weeks_schedule and total_all_sessions > 0:
-            st.success(f"📋 الأستاذ(ة) **{curr_ex_teacher}** — إجمالي حصص المراقبة المسندة إليك: **{total_all_sessions}** حصص.")
+        if not weeks_schedule or total_all_sessions == 0:
+            st.info(f"ℹ️ الأستاذ(ة) **{curr_ex_teacher}**، لا توجد حصص مراقبة مسجلة باسمك في الجدول الحالي.")
+        else:
+            # التحقق هل الأستاذ أكد اطلاعه مسبقاً في الجلسة أو في ورقة الشيت
+            session_ack_key = f"surv_ack_{curr_ex_teacher}"
+            if session_ack_key not in st.session_state:
+                st.session_state[session_ack_key] = False
 
-            for w_info in weeks_schedule:
-                if not w_info["grid_rows"]:
-                    continue
-                st.markdown(f"### 📌 {w_info['week_label']} (عدد الحصص: {w_info['total_sessions']})")
-                
-                # بناء الجدول الشبكي المنسق (اليوم مدمج في صف واحد)
-                grid_html = """
-                <div style="overflow-x: auto; margin-bottom: 20px;">
-                <table style="width: 100%; border-collapse: collapse; text-align: center; background: #ffffff; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.06);">
-                    <thead>
-                        <tr style="background-color: #1e3a8a; color: #ffffff;">
-                            <th style="padding: 12px; border: 1px solid #cbd5e1; width: 22%;">اليوم</th>
-                            <th style="padding: 12px; border: 1px solid #cbd5e1; width: 26%;">الحصة 1<br><span dir="ltr" style="font-size: 0.85rem; font-weight: normal;">08:30 - 10:00</span></th>
-                            <th style="padding: 12px; border: 1px solid #cbd5e1; width: 26%;">الحصة 2<br><span dir="ltr" style="font-size: 0.85rem; font-weight: normal;">10:15 - 11:45</span></th>
-                            <th style="padding: 12px; border: 1px solid #cbd5e1; width: 26%;">الحصة 3<br><span dir="ltr" style="font-size: 0.85rem; font-weight: normal;">12:00 - 13:30</span></th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                """
-# بناء الجدول الشبكي المنسق (بدون مسافات بادئة حتى لا يعامله Markdown ككود خام)
-                rows_html_str = ""
-                for r in w_info["grid_rows"]:
-                    c1 = r["الحصة 1 (08:30 - 10:00)"]
-                    c2 = r["الحصة 2 (10:15 - 11:45)"]
-                    c3 = r["الحصة 3 (12:00 - 13:30)"]
+            if not st.session_state[session_ack_key]:
+                df_views = load_data_from_sheet(SHEET_SURV_VIEWS)
+                if not df_views.empty:
+                    first_col = df_views.columns[0]
+                    if curr_ex_teacher in df_views[first_col].astype(str).str.strip().values:
+                        st.session_state[session_ack_key] = True
 
-                    s1_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if c1 != "—" else "color: #94a3b8;"
-                    s2_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if c2 != "—" else "color: #94a3b8;"
-                    s3_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if c3 != "—" else "color: #94a3b8;"
+            # بوابة تأكيد الاطلاع قبل عرض الجدول
+            if not st.session_state[session_ack_key]:
+                st.info(f"👋 مرحباً الأستاذ(ة) **{curr_ex_teacher}**، يرجى الضغط على زر تأكيد الاطلاع أدناه لإظهار جدول المراقبة الخاص بك وتوثيق اطلاعك لدى الإدارة.")
+                if st.button("✅ تأكيد الاطلاع على جدول المراقبة وإظهاره", key="btn_confirm_surv_view", type="primary"):
+                    periods_str = " + ".join([w["week_label"] for w in weeks_schedule])
+                    payload_view = {
+                        "action": "confirm_surveillance_view",
+                        "teacher_name": curr_ex_teacher,
+                        "period": periods_str,
+                        "view_date": datetime.now().strftime("%Y/%m/%d - %H:%M")
+                    }
+                    with st.spinner("جاري تسجيل تأكيد الاطلاع..."):
+                        send_payload_to_script(payload_view)
+                        st.session_state[session_ack_key] = True
+                        st.toast("✅ تم تسجيل اطلاعك بنجاح!")
+                        st.rerun()
+            else:
+                st.success(f"📋 الأستاذ(ة) **{curr_ex_teacher}** — إجمالي حصص المراقبة المسندة إليك: **{total_all_sessions}** حصص.")
 
-                    rows_html_str += f'<tr><td style="padding: 11px; border: 1px solid #cbd5e1; background-color: #f1f5f9; font-weight: bold; color: #0f172a;">{r["اليوم"]}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s1_style}">{c1}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s2_style}">{c2}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s3_style}">{c3}</td></tr>'
+                for w_info in weeks_schedule:
+                    if not w_info["grid_rows"]:
+                        continue
+                    st.markdown(f"### 📌 {w_info['week_label']} (عدد الحصص: {w_info['total_sessions']})")
 
-                grid_html = f'<div style="overflow-x: auto; margin-bottom: 20px;"><table style="width: 100%; border-collapse: collapse; text-align: center; background: #ffffff; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.06);"><thead><tr style="background-color: #1e3a8a; color: #ffffff;"><th style="padding: 12px; border: 1px solid #cbd5e1; width: 22%;">اليوم</th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 26%;">الحصة 1<br><span dir="ltr" style="font-size: 0.85rem; font-weight: normal;">08:30 - 10:00</span></th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 26%;">الحصة 2<br><span dir="ltr" style="font-size: 0.85rem; font-weight: normal;">10:15 - 11:45</span></th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 26%;">الحصة 3<br><span dir="ltr" style="font-size: 0.85rem; font-weight: normal;">12:00 - 13:30</span></th></tr></thead><tbody>{rows_html_str}</tbody></table></div>'
-                st.markdown(grid_html, unsafe_allow_html=True)
+                    rows_html_str = ""
+                    for r in w_info["grid_rows"]:
+                        c1, c2, c3 = r["s1"], r["s2"], r["s3"]
+                        s1_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if c1 != "—" else "color: #94a3b8;"
+                        s2_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if c2 != "—" else "color: #94a3b8;"
+                        s3_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if c3 != "—" else "color: #94a3b8;"
 
-            html_surv_bytes = generate_surveillance_printable_html(curr_ex_teacher, weeks_schedule)
-            st.download_button(
-                label="🖨️ تحميل جدول مراقبتي الشبكي (للطباعة / PDF)",
-                data=html_surv_bytes,
-                file_name=f"جدول_مراقبة_{curr_ex_teacher}.html",
-                mime="text/html",
-                key="btn_dl_surveillance_html"
-            )
+                        rows_html_str += f'<tr><td style="padding: 11px; border: 1px solid #cbd5e1; background-color: #f1f5f9; font-weight: bold; color: #0f172a;">{r["اليوم والتاريخ"]}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s1_style}">{c1}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s2_style}">{c2}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s3_style}">{c3}</td></tr>'
+
+                    grid_html = f'<div style="overflow-x: auto; margin-bottom: 20px;"><table style="width: 100%; border-collapse: collapse; text-align: center; background: #ffffff; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.06);"><thead><tr style="background-color: #1e3a8a; color: #ffffff;"><th style="padding: 12px; border: 1px solid #cbd5e1; width: 28%;">اليوم والتاريخ</th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 24%;">الحصة 1<br><span style="font-size: 0.85rem; font-weight: normal;">\u200e08:00 - 09:30\u200e</span></th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 24%;">الحصة 2<br><span style="font-size: 0.85rem; font-weight: normal;">\u200e09:45 - 11:15\u200e</span></th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 24%;">الحصة 3<br><span style="font-size: 0.85rem; font-weight: normal;">\u200e11:30 - 13:00\u200e</span></th></tr></thead><tbody>{rows_html_str}</tbody></table></div>'
+                    st.markdown(grid_html, unsafe_allow_html=True)
+
+                html_surv_bytes = generate_surveillance_printable_html(curr_ex_teacher, weeks_schedule)
+                st.download_button(
+                    label="🖨️ تحميل جدول مراقبتي الشبكي (للطباعة / PDF)",
+                    data=html_surv_bytes,
+                    file_name=f"جدول_مراقبة_{curr_ex_teacher}.html",
+                    mime="text/html",
+                    key="btn_dl_surveillance_html"
+                )
         else:
             st.info(f"ℹ️ الأستاذ(ة) **{curr_ex_teacher}**، لا توجد حصص مراقبة مسجلة باسمك في الجدول الحالي.")   
             
