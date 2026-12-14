@@ -494,7 +494,7 @@ def build_exams_lookup_dict(df_exams):
 
     return lookup
     
-    def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
+def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
     """استخراج قائمة الأساتذة الحراس ليوم محدد بدون الخلط مع سنة 2027"""
     if df_surv.empty:
         return []
@@ -516,7 +516,6 @@ def build_exams_lookup_dict(df_exams):
         if not t_name or t_name.lower() in ["nan", "none"]:
             continue
 
-        # إزالة سنة 2027 قبل فحص رقم الفترة حتى لا يلتبس الرقم 2 في 2027 مع الفترة الثانية
         raw_p = str(row[period_col]).strip() if pd.notna(row[period_col]) else ""
         raw_p_norm = raw_p.replace("2027", "").replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
 
@@ -555,7 +554,7 @@ def build_exams_lookup_dict(df_exams):
             })
 
     return daily_list
-def generate_daily_followup_html(period_label, full_date_label, daily_list, slot_filter="جميع الحصص"):
+    def generate_daily_followup_html(period_label, full_date_label, daily_list, slot_filter="جميع الحصص"):
     """توليد نسخة قابلة للطباعة (PDF) لجدول متابعة الحراسة اليومي حسب الحصة المختارة"""
     if slot_filter == "الحصة 1":
         cols_to_show = [("الحصة 1", "الحصة 1<br>\u200e08:30 - 10:00\u200e")]
