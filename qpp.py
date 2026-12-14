@@ -1834,32 +1834,7 @@ with main_tab_exam:
                     st.dataframe(df_not_v, use_container_width=True)
                 else:
                     st.success("🎉 جميع الأساتذة المعنيين اطلعوا على جداولهم!")
-                    
-                for w_info in weeks_schedule:
-                    if not w_info["grid_rows"]:
-                        continue
-                    st.markdown(f"### 📌 {w_info['week_label']} (عدد الحصص: {w_info['total_sessions']})")
-
-                    rows_html_str = ""
-                    for r in w_info["grid_rows"]:
-                        c1, c2, c3 = r["s1"], r["s2"], r["s3"]
-                        s1_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if c1 != "—" else "color: #94a3b8;"
-                        s2_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if c2 != "—" else "color: #94a3b8;"
-                        s3_style = "background-color: #eff6ff; color: #1e3a8a; font-weight: bold;" if c3 != "—" else "color: #94a3b8;"
-
-                        rows_html_str += f'<tr><td style="padding: 11px; border: 1px solid #cbd5e1; background-color: #f1f5f9; font-weight: bold; color: #0f172a;">{r["اليوم والتاريخ"]}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s1_style}">{c1}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s2_style}">{c2}</td><td style="padding: 11px; border: 1px solid #cbd5e1; {s3_style}">{c3}</td></tr>'
-
-                    grid_html = f'<div style="overflow-x: auto; margin-bottom: 20px;"><table style="width: 100%; border-collapse: collapse; text-align: center; background: #ffffff; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.06);"><thead><tr style="background-color: #1e3a8a; color: #ffffff;"><th style="padding: 12px; border: 1px solid #cbd5e1; width: 28%;">اليوم والتاريخ</th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 24%;">الحصة 1<br><span style="font-size: 0.85rem; font-weight: normal;">\u200e08:00 - 09:30\u200e</span></th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 24%;">الحصة 2<br><span style="font-size: 0.85rem; font-weight: normal;">\u200e09:45 - 11:15\u200e</span></th><th style="padding: 12px; border: 1px solid #cbd5e1; width: 24%;">الحصة 3<br><span style="font-size: 0.85rem; font-weight: normal;">\u200e11:30 - 13:00\u200e</span></th></tr></thead><tbody>{rows_html_str}</tbody></table></div>'
-                    st.markdown(grid_html, unsafe_allow_html=True)
-
-                html_surv_bytes = generate_surveillance_printable_html(curr_ex_teacher, weeks_schedule)
-                st.download_button(
-                    label="🖨️ تحميل جدول مراقبتي الشبكي (للطباعة / PDF)",
-                    data=html_surv_bytes,
-                    file_name=f"جدول_مراقبة_{curr_ex_teacher}.html",
-                    mime="text/html",
-                    key="btn_dl_surveillance_html"
-                )            
+                            
 with main_tab_rasd:
     st.markdown("""
     <style>
