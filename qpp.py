@@ -554,7 +554,7 @@ def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
             })
 
     return daily_list
-    def generate_daily_followup_html(period_label, full_date_label, daily_list, slot_filter="جميع الحصص"):
+def generate_daily_followup_html(period_label, full_date_label, daily_list, slot_filter="جميع الحصص"):
     """توليد نسخة قابلة للطباعة (PDF) لجدول متابعة الحراسة اليومي حسب الحصة المختارة"""
     if slot_filter == "الحصة 1":
         cols_to_show = [("الحصة 1", "الحصة 1<br>\u200e08:30 - 10:00\u200e")]
@@ -626,7 +626,6 @@ def get_daily_invigilators_report(df_surv, target_period_num, target_day_base):
     </html>
     """
     return html.encode("utf-8")
-
 def get_room_sort_key(room_str):
     """مفتاح ترتيب ذكي: المدرجات أولاً (أ، ب، ج، د...) ثم القاعات مرتبة رقمياً (5، 6، 7...)"""
     s = str(room_str).strip()
