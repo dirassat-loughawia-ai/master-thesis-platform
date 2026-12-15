@@ -1677,37 +1677,39 @@ if 'teacher_logged_in' not in st.session_state:
 # ==========================================
 # المستوى الأول للألسنة (الواجهة الرئيسية)
 # ==========================================
-import streamlit.components.v1 as components
-
-components.html("""
-<script>
-function disableGradeTab() {
-    const parentDoc = window.parent.document;
-    const tabs = parentDoc.querySelectorAll('button[data-baseweb="tab"]');
-    tabs.forEach(tab => {
-        if (tab.innerText && tab.innerText.includes("مساعد رصد النقاط")) {
-            tab.style.opacity = "0.4";
-            tab.style.pointerEvents = "none";
-            tab.style.cursor = "not-allowed";
-            tab.style.filter = "grayscale(100%)";
-            tab.setAttribute("disabled", "true");
-        }
-    });
-}
-disableGradeTab();
-setTimeout(disableGradeTab, 400);
-setTimeout(disableGradeTab, 1200);
-</script>
-""", height=0, width=0)
-
 main_tab_login, main_tab_guide, main_tab_exam, main_tab_rasd, main_tab_master, main_tab_dev = st.tabs([
     "🔐 الدخول إلى حسابي",
     "📘 دليل الاستعمال",
     "📅 الامتحان النهائي",
     "📊 مساعد رصد النقاط",
-    "🎓 إدارة مذكرة الماستر",
-    "💻 البرمجة والتطوير"
+    "🎓 مذكرات الماستر",
+    "🛠️ حول المنصة"
 ])
+
+import streamlit.components.v1 as components
+
+components.html("""
+<script>
+function lockRasdTab() {
+    const doc = window.parent.document;
+    const firstTabBar = doc.querySelector('div[data-testid="stTabs"]');
+    if (!firstTabBar) return;
+    const tabs = firstTabBar.querySelectorAll('div[role="tablist"] > button[role="tab"]');
+    if (tabs.length >= 4) {
+        const target = tabs[3]; // اللسان الرابع (0, 1, 2, 3)
+        target.style.setProperty("opacity", "0.38", "important");
+        target.style.setProperty("pointer-events", "none", "important");
+        target.style.setProperty("cursor", "not-allowed", "important");
+        target.style.setProperty("filter", "grayscale(100%)", "important");
+        target.disabled = true;
+    }
+}
+lockRasdTab();
+const obs = new MutationObserver(lockRasdTab);
+obs.observe(window.parent.document.body, { childList: true, subtree: true });
+</script>
+""", height=0, width=0)
+
 # ==========================================
 # 1- لسان الدخول إلى حسابي
 # ==========================================
