@@ -1679,8 +1679,8 @@ if 'teacher_logged_in' not in st.session_state:
 # ==========================================
 st.markdown("""
 <style>
-/* تعطيل وتبهيت لسان مساعد رصد النقاط مؤقتاً - غيّر الرقم (2) حسب ترتيب اللسان في قائمتك */
-button[data-baseweb="tab"]:nth-of-type(3) {
+/* تعطيل وتبهيت لسان مساعد رصد النقاط مؤقتاً - غيّر الرقم (4) حسب ترتيب اللسان في قائمتك */
+button[data-baseweb="tab"]:nth-of-type(4) {
     opacity: 0.42 !important;
     pointer-events: none !important;
     cursor: not-allowed !important;
