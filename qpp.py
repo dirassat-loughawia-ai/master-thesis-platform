@@ -777,98 +777,82 @@ def normalize_ar_day(text):
     return t
 
 def parse_teacher_surveillance(df_surv, teacher_name):
+    """استخراج جدول مراقبة الأستاذ مع الفصل التام بين الفترة الأولى (03-06) والفترة الثانية (07-13) وجلب يوم الأربعاء"""
     if df_surv.empty:
         return []
 
-    guard_col = None
-    period_col = None
-    for c in df_surv.columns:
-        c_str = str(c).strip()
-        if "حارس" in c_str or "أستاذ" in c_str or "استاذ" in c_str:
-            guard_col = c
-        if "فترة" in c_str or "أسبوع" in c_str or "اسبوع" in c_str:
-            period_col = c
+    df_surv = df_surv.copy()
+    df_surv.columns = [str(c).strip() for c in df_surv.columns]
 
-    # إذا لم يُسمَّ العمود الأخير بعنوان واضح، نأخذ آخر عمود في الجدول
-    if not period_col and len(df_surv.columns) > 2:
-        last_c = str(df_surv.columns[-1]).strip()
-        if not any(last_c.endswith(d) for d in ["1", "2", "3"]):
-            period_col = df_surv.columns[-1]
+    guard_col = "الحارس" if "الحارس" in df_surv.columns else df_surv.columns[1]
+    period_col = "الأسبوع" if "الأسبوع" in df_surv.columns else df_surv.columns[-1]
 
-    if not guard_col:
+    t_rows = df_surv[df_surv[guard_col].astype(str).str.strip() == str(teacher_name).strip()]
+    if t_rows.empty:
         return []
 
-    match_rows = df_surv[df_surv[guard_col].astype(str).str.strip() == str(teacher_name).strip()]
-    if match_rows.empty:
-        return []
+    weeks_result = []
 
-    weeks_data = []
+    for _, row in t_rows.iterrows():
+        raw_p = str(row[period_col]).strip() if pd.notna(row[period_col]) else ""
+        # حذف السنة (2027 / 2026) وتوحيد الهمزات قبل تحديد الفترة
+        p_norm = raw_p.replace("2027", "").replace("2026", "").replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
 
-    for _, row in match_rows.iterrows():
-        raw_period = str(row[period_col]).strip() if (period_col and pd.notna(row[period_col])) else ""
-        is_period_2 = ("ثاني" in raw_period or "الثانية" in raw_period or "2" in raw_period)
-        
-        if is_period_2:
-            period_label = raw_period if raw_period else "الفترة الثانية"
-            target_days = PERIOD_2_DAYS
+        if "ثاني" in p_norm or "07" in p_norm or "13" in p_norm:
+            week_label = raw_p if raw_p else "الفترة الثانية: من 07 إلى 13 جانفي 2027"
+            ordered_days = [
+                ("الخميس", "الخميس 07 جانفي 2027"),
+                ("السبت", "السبت 09 جانفي 2027"),
+                ("الأحد", "الأحد 10 جانفي 2027"),
+                ("الاثنين", "الاثنين 11 جانفي 2027"),
+                ("الأربعاء", "الأربعاء 13 جانفي 2027")
+            ]
         else:
-            period_label = raw_period if raw_period else "الفترة الأولى"
-            target_days = PERIOD_1_DAYS
-
-        # استخراج جميع الحصص من صف الأستاذ وتخزينها بمفتاح (اسم اليوم الموحد، رقم الحصة)
-        extracted_slots = {}
-        for col in df_surv.columns:
-            col_str = str(col).strip()
-            if col == guard_col or col == period_col or "رقم" in col_str:
-                continue
-
-            slot_num = ""
-            day_part = col_str
-            for digit in ["1", "2", "3"]:
-                if col_str.endswith(digit):
-                    slot_num = digit
-                    day_part = col_str[:-1].strip()
-                    break
-
-            if not slot_num:
-                continue
-
-            room_val = str(row[col]).strip() if pd.notna(row[col]) else ""
-            if room_val and room_val.lower() not in ["nan", "none", "-", "—", "/"]:
-                room_clean = " ".join(room_val.split())
-                extracted_slots[(normalize_ar_day(day_part), slot_num)] = room_clean
+            week_label = raw_p if raw_p else "الفترة الأولى: من 03 إلى 06 جانفي 2027"
+            ordered_days = [
+                ("الأحد", "الأحد 03 جانفي 2027"),
+                ("الاثنين", "الاثنين 04 جانفي 2027"),
+                ("الثلاثاء", "الثلاثاء 05 جانفي 2027"),
+                ("الأربعاء", "الأربعاء 06 جانفي 2027")
+            ]
 
         grid_rows = []
         total_sessions = 0
 
-        # بناء الجدول وفق الترتيب الزمني المحدد للفترة (الخميس أولاً في الفترة الثانية)
-        for day_key, full_date_label in target_days:
-            norm_k = normalize_ar_day(day_key)
-            s1 = extracted_slots.get((norm_k, "1"), "—")
-            s2 = extracted_slots.get((norm_k, "2"), "—")
-            s3 = extracted_slots.get((norm_k, "3"), "—")
+        for day_base, full_date_lbl in ordered_days:
+            day_norm = day_base.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+            day_core = day_norm[2:] if day_norm.startswith("ال") else day_norm
 
-            for s in [s1, s2, s3]:
-                if s != "—":
-                    total_sessions += 1
+            slots_val = {"1": "—", "2": "—", "3": "—"}
+            for col in df_surv.columns:
+                if col in ["الرقم", guard_col, period_col]:
+                    continue
+                c_norm = col.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا")
+                if c_norm and c_norm[-1] in ["1", "2", "3"]:
+                    s_digit = c_norm[-1]
+                    c_day = c_norm[:-1].strip()
+                    c_day_core = c_day[2:] if c_day.startswith("ال") else c_day
 
-            # عرض الأيام التي لدى الأستاذ فيها حراسة (أو كل أيام الفترة)
-            if s1 != "—" or s2 != "—" or s3 != "—":
-                grid_rows.append({
-                    "اليوم والتاريخ": full_date_label,
-                    "s1": s1,
-                    "s2": s2,
-                    "s3": s3
-                })
+                    if c_day_core == day_core:
+                        val = str(row[col]).strip() if pd.notna(row[col]) else ""
+                        if val and val.lower() not in ["nan", "none", "-", "—", "/"]:
+                            slots_val[s_digit] = " ".join(val.split())
+                            total_sessions += 1
 
-        weeks_data.append({
-            "week_label": period_label,
+            grid_rows.append({
+                "اليوم والتاريخ": full_date_lbl,
+                "s1": slots_val["1"],
+                "s2": slots_val["2"],
+                "s3": slots_val["3"]
+            })
+
+        weeks_result.append({
+            "week_label": week_label,
             "total_sessions": total_sessions,
             "grid_rows": grid_rows
         })
 
-    return weeks_data
-
+    return weeks_result
 
 def generate_surveillance_printable_html(teacher_name, weeks_data):
     sections_html = ""
