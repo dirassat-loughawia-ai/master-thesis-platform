@@ -357,7 +357,7 @@ def update_teacher_password_in_sheet(teacher_name, new_password):
 SHEET_SURVEILLANCE = "جدول_المراقبة"
 SHEET_SURV_VIEWS = "الاطلاع_على_المراقبة"
 SHEET_EXAMS_INFO = "بيانات_الامتحانات"
-ADMIN_EXAM_PASS = "admin2027"  # كلمة مرور رئيس القسم لفتح لوحة المتابعة
+ADMIN_EXAM_PASS = "HOME26"  # كلمة مرور رئيس القسم لفتح لوحة المتابعة
 
 TIME_SLOTS_MAP = {
     "1": "\u200e08:30 - 10:00\u200e",
